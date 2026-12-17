@@ -1,0 +1,20 @@
+{
+  "dash-1": {
+    "id": "dash-1",
+    "name": "Maison",
+    "columns": [
+      {
+        "id": "col-1",
+        "widgets": [
+          { "id": "w1", "type": "thermostat", "title": "Salon", "titleHidden": false, "titleModified": true, "data": { "deviceId": "thermo", "settings": { "comfort": 21, "eco": 18, "hot": 23 } } },
+          { "id": "w2", "type": "light_zones", "title": null, "titleHidden": false, "titleModified": false, "data": { "zoneId": "home", "subzones": true } },
+          { "id": "w3", "type": "energy_usage", "title": "Conso", "titleHidden": false, "titleModified": false, "data": { "deviceId": "meter" } },
+          { "id": "w4", "type": "insights_chart_line", "title": "CO2", "titleHidden": false, "titleModified": false, "data": { "logId": "homey:device:co2:measure_co2", "resolution": "last24Hours", "scale": "hour" } },
+          { "id": "w5", "type": "batteries_device_low", "title": null, "titleHidden": true, "titleModified": false, "data": {} },
+          { "id": "w6", "type": "app_webview", "title": "Chauffage", "titleHidden": false, "titleModified": false, "data": { "appWidgetId": "homey:app:com.example:heating", "deviceIds": ["thermo"], "settings": {} } },
+          { "id": "w7", "type": "widget_du_futur", "data": { "inconnu": [1, 2, 3] } }
+        ]
+      }
+    ]
+  }
+}

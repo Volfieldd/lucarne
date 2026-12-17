@@ -1,0 +1,38 @@
+{
+  "thermo": {
+    "id": "thermo", "name": "Thermostat salon", "zone": "living", "class": "thermostat", "virtualClass": null, "available": true, "ready": true,
+    "ui": { "quickAction": null, "components": [] }, "uiIndicator": "measure_temperature", "iconObj": { "id": "i1", "url": "/icon.svg" },
+    "capabilitiesObj": {
+      "measure_temperature": { "id": "measure_temperature", "type": "number", "value": 20.46, "title": "Température", "units": "°C", "decimals": 1, "setable": false, "getable": true, "lastUpdated": 1765890000000 },
+      "target_temperature": { "id": "target_temperature", "type": "number", "value": 21, "title": "Consigne", "units": "°C", "decimals": 1, "min": 5, "max": 30, "step": 0.5, "setable": true, "getable": true },
+      "measure_battery": { "id": "measure_battery", "type": "number", "value": 12, "units": "%", "decimals": 0, "setable": false, "getable": true }
+    }
+  },
+  "lamp-living": {
+    "id": "lamp-living", "name": "Lampe salon", "zone": "living", "class": "light", "virtualClass": null, "available": true,
+    "ui": { "quickAction": "onoff" }, "uiIndicator": null,
+    "capabilitiesObj": { "onoff": { "id": "onoff", "type": "boolean", "value": true, "title": "Allumé", "setable": true, "getable": true } }
+  },
+  "plug-kitchen": {
+    "id": "plug-kitchen", "name": "Guirlande", "zone": "kitchen", "class": "socket", "virtualClass": "light", "available": true,
+    "ui": { "quickAction": "onoff" },
+    "capabilitiesObj": { "onoff": { "id": "onoff", "type": "boolean", "value": false, "setable": true, "getable": true } }
+  },
+  "lamp-garage": {
+    "id": "lamp-garage", "name": "Garage", "zone": "outside", "class": "light", "available": true,
+    "ui": { "quickAction": "onoff" },
+    "capabilitiesObj": { "onoff": { "id": "onoff", "type": "boolean", "value": null, "setable": true, "getable": true } }
+  },
+  "meter": {
+    "id": "meter", "name": "Compteur", "zone": "home", "class": "sensor", "available": true, "uiIndicator": "measure_power",
+    "capabilitiesObj": { "measure_power": { "id": "measure_power", "type": "number", "value": 2345.6, "units": "W", "decimals": 0, "setable": false, "getable": true } }
+  },
+  "co2": {
+    "id": "co2", "name": "Capteur air", "zone": "living", "class": "sensor", "available": false,
+    "capabilitiesObj": {
+      "measure_co2": { "id": "measure_co2", "type": "number", "value": 812, "units": "ppm", "decimals": 0, "setable": false, "getable": true },
+      "alarm_battery": { "id": "alarm_battery", "type": "boolean", "value": true, "titleTrue": "Pile faible", "titleFalse": "OK", "setable": false, "getable": true }
+    }
+  },
+  "broken": { "id": "broken", "name": "Sans capabilities", "capabilitiesObj": null, "ui": "pas un objet" }
+}

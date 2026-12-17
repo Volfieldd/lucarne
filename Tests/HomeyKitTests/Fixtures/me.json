@@ -1,0 +1,2 @@
+{ "id": "u1", "name": "Moi", "present": true, "asleep": false, "role": "owner",
+  "properties": { "favoriteDevices": ["lamp-living", "inconnu", "meter"], "favoriteMoods": ["m1"] } }

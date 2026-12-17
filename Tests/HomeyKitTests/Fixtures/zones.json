@@ -1,0 +1,7 @@
+{
+  "home":    { "id": "home", "name": "Maison", "parent": null },
+  "ground":  { "id": "ground", "name": "Rez-de-chaussée", "parent": "home" },
+  "living":  { "id": "living", "name": "Salon", "parent": "ground" },
+  "kitchen": { "id": "kitchen", "name": "Cuisine", "parent": "ground" },
+  "outside": { "id": "outside", "name": "Extérieur", "parent": null }
+}

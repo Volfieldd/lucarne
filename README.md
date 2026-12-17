@@ -1,0 +1,113 @@
+# Lucarne
+
+*Nom de travail.* Ton dashboard Homey, dans la barre de menus du Mac.
+
+Lucarne lit les Dashboards que tu as construits dans l'app mobile Homey et les affiche sous forme de tuiles natives. S'il n'y a aucun dashboard, il affiche tes appareils favoris. Il se connecte en local, avec une clé API, à une Homey Pro (2023), une Pro mini ou une Homey Self-Hosted Server.
+
+Cadrage et étude comparative : [docs/cadrage.md](docs/cadrage.md).
+
+## Prérequis
+
+- macOS 14 Sonoma ou plus récent, Xcode 16 ou plus récent (Swift 6)
+- Une clé API Homey, à créer dans la web app : Réglages → API Keys
+
+## Lancer
+
+```bash
+./scripts/build-app.sh --open      # compile et ouvre build/Lucarne.app
+```
+
+Au premier lancement, clique sur l'icône 🏠 dans la barre de menus, puis saisis l'adresse de la Homey et la clé. La clé est enregistrée dans le Trousseau.
+
+En développement, les variables d'environnement passent avant le Trousseau :
+
+```bash
+HOMEY=http://10.0.0.2:4859 HOMEY_API_KEY=… swift run Lucarne
+```
+
+`LUCARNE_PREVIEW=1` ouvre aussi le panneau dans une fenêtre ordinaire, pratique pour les captures.
+
+## Développer sans toucher à la Homey
+
+```bash
+./scripts/probe-homey.sh           # enregistre les réponses de ta Homey dans probe-output/ (non versionné)
+python3 scripts/mock-homey.py      # les rejoue sur http://127.0.0.1:8765
+HOMEY=http://127.0.0.1:8765 HOMEY_API_KEY=dev LUCARNE_PREVIEW=1 swift run Lucarne
+```
+
+## Tests
+
+```bash
+swift test
+```
+
+Les tests tournent sur des données fictives (`Tests/HomeyKitTests/Fixtures`). Si `probe-output/` existe, un test supplémentaire décode aussi tes réponses réelles.
+
+## Structure
+
+| Dossier | Rôle |
+|---|---|
+| `Sources/HomeyKit` | Client de la Web API locale : modèles, REST, résolution des widgets (`HomeySnapshot`) |
+| `Sources/Lucarne` | App SwiftUI : `MenuBarExtra`, cartes, hôte des widgets d'apps (`WidgetWebView`), connexion, réglages |
+| `scripts/` | Sonde de l'API, faux serveur Homey, fabrication du `.app` |
+
+## Plusieurs dashboards
+
+Le titre du panneau ouvre la liste des dashboards. On passe de l'un à l'autre avec les points sous l'en-tête, ⌘1…⌘9, les flèches ← → ou un balayage horizontal à deux doigts. Les réglages permettent d'en masquer. Le dernier affiché est retenu.
+
+Pour tester sans en créer sur sa Homey : `MOCK_DEMO_DASHBOARDS=1 python3 scripts/mock-homey.py` ajoute deux dashboards fictifs. Avec `LUCARNE_PREVIEW_CYCLE=4`, l'aperçu passe tout seul au dashboard suivant toutes les 4 s (pour vérifier la taille du panneau).
+
+## Widgets pris en charge
+
+Style Centre de contrôle : modules gris sans ombre, couleur réservée à ce qui est actif. Les petits widgets (thermostat, énergie, courbe) vont par deux ; les listes et les widgets d'apps prennent toute la largeur.
+
+| Widget Homey | Rendu |
+|---|---|
+| Thermostat | Température mesurée et consigne ; au survol, − / + et préréglages éco / confort / chaud |
+| Lumières d'une zone | Pastilles sur deux colonnes (un clic allume ou éteint), « 2 sur 8 », « Tout éteindre » |
+| Énergie | Puissance instantanée, consommation ou injection (aussi dans la barre de menus) |
+| Appareils d'une zone | Pastilles sur deux colonnes : icône, nom, valeur principale ; un clic bascule les appareils qui ont un interrupteur. Filtre de classes du widget respecté |
+| Courbe Insights | Valeur actuelle et petite courbe (min / max au survol) |
+| Piles faibles | Badge dans l'en-tête, liste au clic ; rien quand tout va bien |
+| Widget d'app tierce | La vraie page du widget, dans une WKWebView (voir ci-dessous) |
+
+### Temps réel
+
+Lucarne suit les changements comme la web app de Homey (protocole relevé sur Homey 13.6, non documenté) :
+
+1. websocket `/socket.io/?EIO=3&transport=websocket` (Socket.IO v2, sans long polling) ;
+2. `handshakeClient` avec la clé API et l'identifiant de la Homey (en-tête `X-Homey-ID` de `/api/manager/system/ping`), qui renvoie un namespace ;
+3. `subscribe` sur chaque émetteur affiché : `homey:device:<id>` (événement `capability`) et `homey:app:<appId>` (événements des widgets d'apps).
+
+Le code est dans `HomeyRealtime` et `SocketIOPacket`. En cas de coupure, Lucarne se reconnecte et relit tout. Tant que le flux est établi, le sondage passe de 30 s à 5 min.
+
+### Widgets d'apps
+
+Homey sert la page d'un widget à `/app/<appId>/widgets/<widgetId>/index.html?widgetInstanceId=<id>`, sans authentification. Cette page charge `/js/crossframe.js` et `/widgets/js/homey.widgets.js`, puis dialogue avec son hôte par `postMessage` (protocole CrossFrame : `CF2_MESSAGE` + JSON encodé en hexadécimal).
+
+Lucarne joue le rôle de l'hôte (`WidgetWebView`) :
+- il répond à `getInitialData` (réglages, appareils, traductions, langue, mode sombre) ;
+- il applique `ready` / `setHeight` à la hauteur de la carte ;
+- il relaie `api` vers `/api/app/<appId>/widget/<widgetId>/api<chemin>`, avec la clé API ;
+- il gère `popup` et le retour haptique ;
+- il émet un `touchend` à chaque clic : `Homey.hapticFeedback()` lève une exception sans geste tactile récent, ce qui bloquait les boutons des widgets à la souris ;
+- la molette fait défiler le panneau, pas le widget.
+- la page reste en mémoire quand on change de dashboard (pas de rechargement au retour), et reste abonnée aux événements de son app.
+
+Journal de diagnostic (appels d'API des widgets, erreurs JS) :
+
+```bash
+/usr/bin/log show --last 10m --predicate 'subsystem == "app.lucarne.mac"'
+```
+
+La page d'un widget s'inspecte aussi dans Safari › Développement › Lucarne.
+
+Les événements temps réel de l'app (`Homey.on`) sont relayés au widget (voir « Temps réel »).
+
+Ces routes ne sont pas documentées par Athom. Elles ont été relevées sur Homey 13.6 (Self-Hosted Server).
+
+Pour développer sans clé, le faux serveur peut relayer les pages publiques des widgets depuis la vraie Homey :
+
+```bash
+MOCK_UPSTREAM=http://10.0.0.2:4859 python3 scripts/mock-homey.py
+```

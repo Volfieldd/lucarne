@@ -1,0 +1,520 @@
+import AppKit
+import HomeyKit
+import Observation
+import SwiftUI
+
+@MainActor
+@Observable
+final class AppModel {
+    static let shared = AppModel()
+
+    enum Phase: Equatable {
+        case needsSetup
+        case loading
+        case ready
+        case failed(String)
+    }
+
+    private(set) var phase: Phase = .needsSetup
+    private(set) var snapshot = HomeySnapshot()
+    private(set) var lastRefresh: Date?
+    private(set) var isRefreshing = false
+    private(set) var usesEnvironmentCredentials = false
+    private(set) var homeyURL: URL?
+    var actionError: String?
+    /// Courbes Insights des widgets du dashboard affiché, par logId.
+    private(set) var insights: [String: [InsightPoint]] = [:]
+
+    var selectedDashboardID: String? {
+        didSet {
+            UserDefaults.standard.set(selectedDashboardID, forKey: "selectedDashboardID")
+            guard oldValue != selectedDashboardID else { return }
+            if let current = currentDashboard {
+                let position = (visibleDashboards.firstIndex { $0.id == current.id } ?? 0) + 1
+                navigationLog.notice("Affiché : « \(current.name, privacy: .public) » (\(position)/\(self.visibleDashboards.count))")
+            }
+            updateRealtimeSubscriptions()
+            if let client { Task { await refreshInsightsIfNeeded(client, force: true) } }
+        }
+    }
+
+    /// Dashboards masqués dans le panneau (réglages).
+    var hiddenDashboardIDs: Set<String> {
+        didSet {
+            UserDefaults.standard.set(Array(hiddenDashboardIDs), forKey: "hiddenDashboardIDs")
+            updateRealtimeSubscriptions()
+        }
+    }
+
+    var showPowerInMenuBar: Bool {
+        didSet { UserDefaults.standard.set(showPowerInMenuBar, forKey: "showPowerInMenuBar") }
+    }
+
+    @ObservationIgnored private var client: HomeyClient?
+    @ObservationIgnored private var pollTask: Task<Void, Never>?
+    @ObservationIgnored private var pendingTargets: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var pendingTargetTokens: [String: UUID] = [:]
+    @ObservationIgnored private var windowObserver: NSObjectProtocol?
+    @ObservationIgnored private var appLocales: [String: JSONValue] = [:]
+    @ObservationIgnored private var realtime: HomeyRealtime?
+    @ObservationIgnored private var realtimeTasks: [Task<Void, Never>] = []
+    @ObservationIgnored private var realtimeEverConnected = false
+    @ObservationIgnored private var appListeners: [UUID: AppListener] = [:]
+    /// Le flux temps réel est établi : le sondage passe à 5 minutes.
+    private(set) var realtimeConnected = false
+    @ObservationIgnored private var insightsFetchedAt: Date?
+
+    /// Intervalle de rafraîchissement de secours, en attendant le temps réel par websocket.
+    private let pollInterval: Duration = .seconds(30)
+
+    init() {
+        selectedDashboardID = UserDefaults.standard.string(forKey: "selectedDashboardID")
+        hiddenDashboardIDs = Set(UserDefaults.standard.stringArray(forKey: "hiddenDashboardIDs") ?? [])
+        // Développement : LUCARNE_PREVIEW_DASHBOARD=<id> ouvre ce dashboard (captures).
+        if let id = ProcessInfo.processInfo.environment["LUCARNE_PREVIEW_DASHBOARD"] { selectedDashboardID = id }
+        showPowerInMenuBar = UserDefaults.standard.object(forKey: "showPowerInMenuBar") as? Bool ?? true
+
+        // Rafraîchit à l'ouverture du panneau (sa fenêtre devient « key »).
+        windowObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in await self?.refreshIfStale() }
+        }
+
+        // Développement : LUCARNE_PREVIEW_CYCLE=<secondes> fait défiler les dashboards (vérifier la taille du panneau).
+        if let seconds = ProcessInfo.processInfo.environment["LUCARNE_PREVIEW_CYCLE"].flatMap(Double.init) {
+            Task { [weak self] in
+                while true {
+                    try? await Task.sleep(for: .seconds(seconds))
+                    guard let self else { return }
+                    if self.canShowDashboard(offset: 1) { self.showDashboard(offset: 1) }
+                    else if let first = self.visibleDashboards.first { self.selectedDashboardID = first.id }
+                }
+            }
+        }
+        if let credentials = Credentials.load() {
+            configure(url: credentials.url, token: credentials.token, fromEnvironment: credentials.fromEnvironment)
+        }
+    }
+
+    // MARK: Connexion
+
+    /// Teste l'adresse et la clé, puis les enregistre (Trousseau) si Homey répond.
+    func connect(urlText: String, token: String) async throws {
+        guard let url = HomeyClient.normalizedURL(from: urlText) else {
+            throw ConnectionError("Adresse invalide. Exemple : 192.168.1.42 ou http://homey.local:4859")
+        }
+        let trimmedToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedToken.isEmpty else { throw ConnectionError("La clé API est vide.") }
+        _ = try await HomeyClient(baseURL: url, token: trimmedToken).me()
+        try Credentials.save(url: url, token: trimmedToken)
+        configure(url: url, token: trimmedToken, fromEnvironment: false)
+    }
+
+    func disconnect() {
+        Credentials.clear()
+        pollTask?.cancel()
+        stopRealtime()
+        client = nil
+        homeyURL = nil
+        snapshot = HomeySnapshot()
+        WidgetWebViewCache.shared.keepOnly(instanceIds: nil)
+        phase = .needsSetup
+    }
+
+    private func configure(url: URL, token: String, fromEnvironment: Bool) {
+        client = HomeyClient(baseURL: url, token: token)
+        homeyURL = url
+        WidgetWebViewCache.shared.keepOnly(instanceIds: nil)
+        usesEnvironmentCredentials = fromEnvironment
+        phase = .loading
+        stopRealtime()
+        pollTask?.cancel()
+        pollTask = Task { [weak self, pollInterval] in
+            while !Task.isCancelled {
+                await self?.pollTick()
+                try? await Task.sleep(for: pollInterval)
+            }
+        }
+    }
+
+    // MARK: Données
+
+    var dashboards: [Dashboard] { snapshot.dashboards }
+
+    /// Dashboards proposés dans le panneau ; tous, si l'utilisateur les a tous masqués.
+    var visibleDashboards: [Dashboard] {
+        let visible = dashboards.filter { !hiddenDashboardIDs.contains($0.id) }
+        return visible.isEmpty ? dashboards : visible
+    }
+
+    var currentDashboard: Dashboard? {
+        visibleDashboards.first { $0.id == selectedDashboardID } ?? visibleDashboards.first
+    }
+
+    /// Dashboard précédent (-1) ou suivant (+1), sans boucler.
+    func showDashboard(offset: Int) {
+        let list = visibleDashboards
+        guard let current = currentDashboard, let index = list.firstIndex(where: { $0.id == current.id }) else { return }
+        let target = index + offset
+        guard list.indices.contains(target) else { return }
+        selectedDashboardID = list[target].id
+    }
+
+    func canShowDashboard(offset: Int) -> Bool {
+        let list = visibleDashboards
+        guard let current = currentDashboard, let index = list.firstIndex(where: { $0.id == current.id }) else { return false }
+        return list.indices.contains(index + offset)
+    }
+
+    /// Puissance du premier widget « énergie » du dashboard courant, pour la barre de menus.
+    var menuBarPowerText: String? {
+        guard showPowerInMenuBar, phase == .ready,
+              let widget = currentDashboard?.widgets.first(where: { $0.kind == .energyUsage }),
+              let power = snapshot.power(of: widget.data.deviceId)?.value?.doubleValue
+        else { return nil }
+        return PowerFormatter.compact(watts: power)
+    }
+
+    @ObservationIgnored private var dashboardsSignature = ""
+
+    /// Journal : la liste des dashboards et de leurs widgets, à chaque changement (types inconnus signalés).
+    private func logDashboardsIfChanged() {
+        let lines = snapshot.dashboards.enumerated().map { index, dashboard in
+            let kinds = dashboard.widgets.map { widget -> String in
+                if let id = widget.data.deviceId, snapshot.devices[id] == nil {
+                    return "\(widget.type) (appareil \(id) absent des \(snapshot.devices.count) appareils)"
+                }
+                // Pour les types inconnus ou récents : les noms des champs (et leur type), jamais les valeurs.
+                let fields = widget.rawData?.objectValue?.map { key, value in "\(key):\(Self.jsonKind(value))" }.sorted().joined(separator: " ") ?? ""
+                switch widget.kind {
+                case .unknown: return "\(widget.type) (non pris en charge) {\(fields)}"
+                case .devicesZone: return "\(widget.type) {\(fields)}"
+                default: return widget.type
+                }
+            }
+            return "\(index + 1). « \(dashboard.name) » \(dashboard.columns.count) colonne(s) : \(kinds.joined(separator: ", "))"
+        }
+        let signature = lines.joined(separator: "\n")
+        guard signature != dashboardsSignature else { return }
+        dashboardsSignature = signature
+        navigationLog.notice("\(self.snapshot.dashboards.count) dashboard(s) :\n\(signature, privacy: .public)")
+    }
+
+    private static func jsonKind(_ value: JSONValue) -> String {
+        switch value {
+        case .null: "null"
+        case .bool: "bool"
+        case .number: "nombre"
+        case .string: "texte"
+        case .array(let items): "liste(\(items.count))"
+        case .object: "objet"
+        }
+    }
+
+    /// Avec le temps réel, le sondage n'est plus qu'un filet de sécurité (toutes les 5 minutes).
+    private func pollTick() async {
+        if realtimeConnected, let lastRefresh, Date().timeIntervalSince(lastRefresh) < 300 { return }
+        await refresh()
+    }
+
+    func refreshIfStale() async {
+        guard client != nil else { return }
+        if let lastRefresh, Date().timeIntervalSince(lastRefresh) < 5 { return }
+        await refresh()
+    }
+
+    func refresh() async {
+        guard let client, !isRefreshing else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+        do {
+            // Appels en parallèle. Zones et widgets d'apps sont optionnels (la clé peut ne pas avoir ces droits).
+            async let devices = client.devices()
+            async let dashboards = optional { try await client.dashboards() }
+            async let user = optional { try await client.me() }
+            async let zones = optional { try await client.zones() }
+            async let appWidgets = optional { try await client.appWidgets() }
+            snapshot = HomeySnapshot(
+                dashboards: await dashboards ?? [],
+                devices: try await devices,
+                zones: await zones ?? [:],
+                user: await user,
+                appWidgets: await appWidgets ?? [:]
+            )
+            lastRefresh = Date()
+            phase = .ready
+            logDashboardsIfChanged()
+            // Widgets web retirés des dashboards : on libère leur page.
+            WidgetWebViewCache.shared.keepOnly(instanceIds: Set(snapshot.dashboards.flatMap { $0.widgets.map(\.id) }))
+            startRealtimeIfNeeded(client)
+            updateRealtimeSubscriptions()
+            await refreshInsightsIfNeeded(client)
+        } catch {
+            // Une erreur passagère ne doit pas effacer un écran déjà affiché.
+            if phase != .ready { phase = .failed(error.localizedDescription) }
+        }
+    }
+
+    /// Les courbes changent lentement : une mise à jour toutes les 5 minutes suffit.
+    private func refreshInsightsIfNeeded(_ client: HomeyClient, force: Bool = false) async {
+        if !force, let insightsFetchedAt, Date().timeIntervalSince(insightsFetchedAt) < 300 { return }
+        insightsFetchedAt = Date()
+        let charts = (currentDashboard?.widgets ?? []).filter { $0.kind == .insightsChartLine }
+        for widget in charts {
+            guard let logId = widget.data.logId else { continue }
+            if let points = try? await client.insightsEntries(logId: logId, resolution: widget.data.resolution ?? "last24Hours") {
+                insights[logId] = points
+            }
+        }
+    }
+
+    private func optional<T: Sendable>(_ body: @Sendable () async throws -> T) async -> T? {
+        try? await body()
+    }
+
+    // MARK: Actions
+
+    /// Bascule une capability booléenne (onoff…), avec mise à jour immédiate de l'interface.
+    func toggle(_ device: Device, capability: Capability) {
+        let newValue = JSONValue.bool(!(capability.value?.boolValue ?? false))
+        send(device.id, capability.id, newValue)
+    }
+
+    /// Allume tout si tout est éteint, sinon éteint tout (comme le widget « lumières » du mobile).
+    func toggleLights(_ lights: [Device]) {
+        let turnOn = !lights.contains { $0.isOn == true }
+        for light in lights { send(light.id, "onoff", .bool(turnOn)) }
+    }
+
+    /// Ajuste une consigne ; l'envoi à Homey est différé pour regrouper les clics successifs.
+    func adjustTarget(_ device: Device, by delta: Double) {
+        guard let target = device.capability("target_temperature"),
+              let current = target.value?.doubleValue else { return }
+        let value = min(target.max ?? 35, max(target.min ?? 5, current + delta))
+        snapshot.apply(deviceId: device.id, capabilityId: target.id, value: .number(value))
+        pendingTargets[device.id]?.cancel()
+        let token = UUID()
+        pendingTargetTokens[device.id] = token
+        pendingTargets[device.id] = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled else { return }
+            await self?.push(device.id, target.id, .number(value))
+            self?.finishTarget(device.id, token: token)
+        }
+    }
+
+    /// Applique directement une consigne (préréglage confort / éco…).
+    func setTarget(_ device: Device, to value: Double) {
+        guard let target = device.capability("target_temperature") else { return }
+        pendingTargets[device.id]?.cancel()
+        pendingTargets[device.id] = nil
+        pendingTargetTokens[device.id] = nil
+        send(device.id, target.id, .number(value))
+    }
+
+    private func finishTarget(_ deviceId: String, token: UUID) {
+        guard pendingTargetTokens[deviceId] == token else { return }
+        pendingTargets[deviceId] = nil
+        pendingTargetTokens[deviceId] = nil
+    }
+
+    func toggleLight(_ device: Device) {
+        guard let onoff = device.capability("onoff") else { return }
+        toggle(device, capability: onoff)
+    }
+
+    // MARK: Widgets d'apps
+
+    func appWidgetPageURL(_ ref: AppWidgetRef, instanceId: String) -> URL? {
+        client?.appWidgetPageURL(ref, instanceId: instanceId)
+    }
+
+    private var languageCode: String {
+        Locale.current.language.languageCode?.identifier ?? "en"
+    }
+
+    /// Répond aux messages CrossFrame d'un widget d'app (voir WidgetWebView).
+    func handleWidgetMessage(_ event: String, data: JSONValue, widget: DashboardWidget, ref: AppWidgetRef) async throws -> JSONValue {
+        guard let client else { throw ConnectionError("Pas de connexion à Homey.") }
+        switch event {
+        case "getInitialData":
+            let appWidget = widget.data.appWidgetId.flatMap { snapshot.appWidgets[$0] }
+            let isDark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            return .object([
+                "settings": widget.data.settings ?? .object([:]),
+                "deviceIds": .array((widget.data.deviceIds ?? []).map(JSONValue.string)),
+                "transparent": .bool(appWidget?.transparent ?? false),
+                "locales": await locales(for: ref.appId, client: client),
+                "language": .string(languageCode),
+                "devmode": .bool(false),
+                "fontScale": .number(0.85),
+                "isDarkMode": .bool(isDark),
+            ])
+        case "api":
+            guard case .object(let call) = data, let method = call["method"]?.stringValue,
+                  let path = call["path"]?.stringValue else { throw ConnectionError("Appel de widget invalide.") }
+            let shownPath = path.split(separator: "?").first.map(String.init) ?? path
+            do {
+                let result = try await client.widgetAPI(ref, method: method, path: path, body: call["body"])
+                widgetLog.notice("api \(method, privacy: .public) \(ref.widgetId, privacy: .public)\(shownPath, privacy: .public) → OK")
+                return result
+            } catch {
+                widgetLog.error("api \(method, privacy: .public) \(ref.widgetId, privacy: .public)\(shownPath, privacy: .public) → \(error.localizedDescription, privacy: .public)")
+                throw error
+            }
+        case "popup":
+            if case .object(let call) = data, let text = call["url"]?.stringValue, let url = URL(string: text) {
+                NSWorkspace.shared.open(url)
+            }
+            return .null
+        case "shortPressHapticFeedback":
+            NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+            return .null
+        default:
+            // setHeight (géré par la vue), emit ; registerRealtimeListener est traité par la vue.
+            return .null
+        }
+    }
+
+    /// Traductions de l'app, en cache. Si la réponse est rangée par langue, on prend celle de l'utilisateur.
+    private func locales(for appId: String, client: HomeyClient) async -> JSONValue {
+        if let cached = appLocales[appId] { return cached }
+        var value = (try? await client.appLocales(appId: appId)) ?? .object([:])
+        if case .object(let byLanguage) = value {
+            if let own = byLanguage[languageCode], case .object = own { value = own }
+            else if byLanguage["widget"] == nil, let english = byLanguage["en"], case .object = english { value = english }
+        }
+        appLocales[appId] = value
+        return value
+    }
+
+    // MARK: Temps réel
+
+    private func startRealtimeIfNeeded(_ client: HomeyClient) {
+        // realtimeTasks n'est vide qu'avant le premier démarrage : deux rafraîchissements rapprochés
+        // ne doivent pas ouvrir deux connexions (realtime n'est connu qu'après la lecture de l'id).
+        guard realtime == nil, realtimeTasks.isEmpty else { return }
+        let task = Task { [weak self] in
+            let homeyId = await client.homeyId()
+            let realtime = client.realtime(homeyId: homeyId)
+            guard let self, !Task.isCancelled else { return }
+            self.realtime = realtime
+            self.listen(to: realtime)
+            await realtime.start()
+            self.updateRealtimeSubscriptions()
+        }
+        realtimeTasks.append(task)
+    }
+
+    private func listen(to realtime: HomeyRealtime) {
+        realtimeTasks.append(Task { [weak self] in
+            for await event in realtime.events {
+                self?.apply(event)
+            }
+        })
+        realtimeTasks.append(Task { [weak self] in
+            for await status in realtime.statuses {
+                guard let self else { return }
+                let wasConnected = self.realtimeConnected
+                self.realtimeConnected = status == .connected
+                // Après une coupure, on relit tout pour rattraper les changements manqués.
+                if status == .connected, !wasConnected, self.realtimeEverConnected {
+                    await self.refresh()
+                }
+                if status == .connected { self.realtimeEverConnected = true }
+            }
+        })
+    }
+
+    private func stopRealtime() {
+        realtimeTasks.forEach { $0.cancel() }
+        realtimeTasks = []
+        if let realtime { Task { await realtime.stop() } }
+        realtime = nil
+        realtimeConnected = false
+        realtimeEverConnected = false
+    }
+
+    private func updateRealtimeSubscriptions() {
+        guard let realtime else { return }
+        // Le dashboard affiché, plus les apps des widgets web des autres dashboards : gardés en mémoire,
+        // ils doivent rester à jour pour le retour.
+        var uris = snapshot.realtimeURIs(for: currentDashboard)
+        for dashboard in visibleDashboards where dashboard.id != currentDashboard?.id {
+            uris.formUnion(snapshot.realtimeURIs(for: dashboard).filter { $0.hasPrefix("homey:app:") })
+        }
+        Task { await realtime.setSubscriptions(uris) }
+    }
+
+    private func apply(_ event: RealtimeEvent) {
+        if event.uri.hasPrefix("homey:device:") {
+            guard event.name == "capability", let data = event.data.objectValue,
+                  let capabilityId = data["capabilityId"]?.stringValue, let value = data["value"] else { return }
+            let deviceId = String(event.uri.dropFirst("homey:device:".count))
+            // Pendant un réglage de consigne en cours, la valeur affichée est celle de l'utilisateur.
+            if capabilityId == "target_temperature", pendingTargets[deviceId] != nil { return }
+            snapshot.apply(deviceId: deviceId, capabilityId: capabilityId, value: value)
+        } else if event.uri.hasPrefix("homey:app:") {
+            let appId = String(event.uri.dropFirst("homey:app:".count))
+            let listeners = appListeners.values.filter { $0.appId == appId && $0.event == event.name }
+            if !listeners.isEmpty {
+                widgetLog.notice("« \(event.name, privacy: .public) » transmis à \(listeners.count) widget(s)")
+            }
+            for listener in listeners { listener.deliver(event.data) }
+        }
+    }
+
+    /// Un widget d'app écoute un événement temps réel de son app (`Homey.on(nom, …)`).
+    func addAppListener(appId: String, event: String, deliver: @escaping @MainActor (JSONValue) -> Void) -> UUID {
+        let id = UUID()
+        appListeners[id] = AppListener(appId: appId, event: event, deliver: deliver)
+        return id
+    }
+
+    func removeAppListeners(_ ids: [UUID]) {
+        for id in ids { appListeners[id] = nil }
+    }
+
+    func openHomeyWebApp() {
+        NSWorkspace.shared.open(URL(string: "https://my.homey.app")!)
+    }
+
+    private func send(_ deviceId: String, _ capabilityId: String, _ value: JSONValue) {
+        snapshot.apply(deviceId: deviceId, capabilityId: capabilityId, value: value)
+        Task { await push(deviceId, capabilityId, value) }
+    }
+
+    private func push(_ deviceId: String, _ capabilityId: String, _ value: JSONValue) async {
+        guard let client else { return }
+        do {
+            try await client.setCapability(deviceId: deviceId, capabilityId: capabilityId, value: value)
+            actionError = nil
+        } catch {
+            actionError = error.localizedDescription
+            await refresh() // revient à l'état réel
+        }
+    }
+}
+
+struct AppListener {
+    let appId: String
+    let event: String
+    let deliver: @MainActor (JSONValue) -> Void
+}
+
+struct ConnectionError: LocalizedError {
+    let message: String
+    init(_ message: String) { self.message = message }
+    var errorDescription: String? { message }
+}
+
+enum PowerFormatter {
+    /// « 850 W », « 2,3 kW ».
+    static func compact(watts: Double) -> String {
+        if abs(watts) >= 1000 {
+            return (watts / 1000).formatted(.number.precision(.fractionLength(1))) + " kW"
+        }
+        return watts.formatted(.number.precision(.fractionLength(0))) + " W"
+    }
+}
