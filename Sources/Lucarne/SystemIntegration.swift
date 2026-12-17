@@ -70,6 +70,7 @@ final class GlobalHotKey {
 @MainActor
 enum PanelToggle {
     static func toggle() {
+        CameraSession.panelWillOpen(trigger: "raccourci")
         for window in NSApp.windows where String(describing: type(of: window)).contains("NSStatusBarWindow") {
             if let button = findButton(in: window.contentView) {
                 button.performClick(nil)

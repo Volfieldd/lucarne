@@ -384,8 +384,118 @@ struct CameraCard: View {
 
     var body: some View {
         let device = model.snapshot.device(widget.data.deviceId)
-        Module(title: widget.displayTitle(device?.name ?? "Caméra"), systemImage: "video", dimmed: true) {
-            Caption(text: "Vidéo en direct (WebRTC) : pas encore dans Lucarne")
+        let title = widget.displayTitle(device?.name ?? "Caméra")
+        if let video = device?.video(widget.string("deviceVideoId")), let videoId = video.streamVideoId {
+            CameraPlayerCard(
+                title: title,
+                session: CameraSession.session(widgetId: widget.id, videoId: videoId, dataChannel: video.wantsDataChannel),
+                autoplay: widget.bool("autoplay") ?? false
+            )
+        } else {
+            Module(title: title, systemImage: "video", dimmed: true) {
+                Caption(text: "Pas de flux vidéo pour cet appareil")
+            }
+        }
+    }
+}
+
+/// Carte d'une caméra : l'image sur toute la largeur (cadre de la vidéo, 320 pt de haut au plus),
+/// et par-dessus l'état (bouton de lecture, connexion, fin du direct, erreur).
+struct CameraPlayerCard: View {
+    let title: String
+    let session: CameraSession
+    let autoplay: Bool
+    @State private var width: CGFloat = 356
+
+    var body: some View {
+        let playing = session.state == .playing
+        Module(title: title, systemImage: playing ? "video.fill" : "video", iconTint: playing ? CardTint.alert : nil) {
+            if playing {
+                HStack(spacing: 2) {
+                    IconButton(symbol: session.muted ? "speaker.slash.fill" : "speaker.wave.2.fill",
+                               help: session.muted ? "Activer le son" : "Couper le son") { session.muted.toggle() }
+                    IconButton(symbol: "stop.fill", help: "Arrêter le direct") { session.stop() }
+                }
+            }
+        } content: {
+            CameraVideoView(session: session, autoplay: autoplay)
+            .overlay { overlay }
+            .overlay(alignment: .topLeading) {
+                if session.state != .playing, let date = session.lastFrameAt {
+                    Text("Image de \(date.formatted(date: .omitted, time: .shortened))")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.9))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Capsule().fill(.black.opacity(0.5)))
+                        .padding(6)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: min(max(width / max(session.aspectRatio, 0.3), 120), 320))
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
+        }
+    }
+
+    @ViewBuilder private var overlay: some View {
+        switch session.state {
+        case .idle:
+            CameraOverlayButton(symbol: "play.fill", label: "Voir le direct") { session.start() }
+        case .connecting:
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small).tint(.white)
+                Text("Connexion…").font(.system(size: 11, weight: .medium)).foregroundStyle(.white)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(Capsule().fill(.black.opacity(0.55)))
+        case .playing:
+            EmptyView()
+        case .ended(let message):
+            CameraOverlayButton(symbol: "arrow.clockwise", label: "Reprendre", caption: message) { session.start() }
+        case .failed(let message):
+            CameraOverlayButton(symbol: "arrow.clockwise", label: "Réessayer", caption: message) { session.start() }
+        }
+    }
+}
+
+/// Petit bouton d'en-tête (son, arrêt).
+private struct IconButton: View {
+    let symbol: String
+    let help: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 10.5, weight: .semibold)).frame(width: 20, height: 16)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .help(help)
+    }
+}
+
+private struct CameraOverlayButton: View {
+    let symbol: String
+    let label: String
+    var caption: String?
+    let action: () -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if let caption {
+                Text(caption).font(.system(size: 11)).foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(Capsule().fill(.black.opacity(0.5)))
+            }
+            Button(action: action) {
+                Label(label, systemImage: symbol)
+                    .font(.system(size: 12, weight: .medium))
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Capsule().fill(.black.opacity(0.55)))
+                    .overlay(Capsule().stroke(.white.opacity(0.25)))
+                    .foregroundStyle(.white)
+            }
+            .buttonStyle(.plain)
         }
     }
 }

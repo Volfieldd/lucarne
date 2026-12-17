@@ -129,9 +129,11 @@ public struct Device: Decodable, Sendable, Identifiable, Hashable {
     public let iconObj: IconRef?
     /// Images de l'appareil (pochette d'album d'une enceinte…).
     public let images: [DeviceImage]
+    /// Flux vidéo de l'appareil (caméra, sonnette), servis en WebRTC par Homey.
+    public let videos: [DeviceVideo]
 
     enum CodingKeys: String, CodingKey {
-        case id, name, zone, virtualClass, available, ui, uiIndicator, capabilitiesObj, iconObj, images
+        case id, name, zone, virtualClass, available, ui, uiIndicator, capabilitiesObj, iconObj, images, videos
         case deviceClass = "class"
     }
 
@@ -148,6 +150,12 @@ public struct Device: Decodable, Sendable, Identifiable, Hashable {
         capabilitiesObj = (try? c.decodeIfPresent([String: Capability].self, forKey: .capabilitiesObj)) ?? [:]
         iconObj = try? c.decodeIfPresent(IconRef.self, forKey: .iconObj)
         images = (try? c.decodeIfPresent([DeviceImage].self, forKey: .images)) ?? []
+        videos = (try? c.decodeIfPresent([DeviceVideo].self, forKey: .videos)) ?? []
+    }
+
+    /// Vidéo de l'appareil choisie par un widget (« main » par défaut), sinon la première.
+    public func video(_ id: String?) -> DeviceVideo? {
+        videos.first { $0.id == (id ?? "main") } ?? videos.first
     }
 
     /// Classe affichée (une prise peut être déclarée « light » via virtualClass).
@@ -170,6 +178,30 @@ public struct Device: Decodable, Sendable, Identifiable, Hashable {
 
 public struct DeviceUI: Decodable, Sendable, Hashable {
     public let quickAction: String?
+}
+
+/// Vidéo d'un appareil. `id` est propre à l'appareil (« main ») ; `videoObj.id` est l'identifiant à donner
+/// aux routes de ManagerVideos (offre WebRTC, keep-alive).
+public struct DeviceVideo: Decodable, Sendable, Hashable {
+    public let id: String
+    public let title: String?
+    public let videoObj: VideoRef?
+
+    public struct VideoRef: Decodable, Sendable, Hashable {
+        public let id: String
+        /// « webrtc », « rtsp », « hls »… : Homey sert tous les types en WebRTC depuis la 12.12.
+        public let type: String?
+        public let options: Options?
+    }
+
+    public struct Options: Decodable, Sendable, Hashable {
+        /// L'offre doit-elle contenir un canal de données ? Certaines caméras l'exigent, d'autres le refusent.
+        public let dataChannel: Bool?
+    }
+
+    /// Identifiant pour ManagerVideos.
+    public var streamVideoId: String? { videoObj?.id }
+    public var wantsDataChannel: Bool { videoObj?.options?.dataChannel ?? true }
 }
 
 public struct DeviceImage: Decodable, Sendable, Hashable {

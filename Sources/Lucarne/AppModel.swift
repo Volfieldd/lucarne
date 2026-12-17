@@ -172,6 +172,7 @@ final class AppModel {
         homeyURL = nil
         snapshot = HomeySnapshot()
         WidgetWebViewCache.shared.keepOnly(instanceIds: nil)
+        CameraSession.keepOnly(widgetIds: nil)
         phase = .needsSetup
     }
 
@@ -179,6 +180,7 @@ final class AppModel {
         self.client = client ?? HomeyClient(baseURL: url, token: token)
         homeyURL = url
         WidgetWebViewCache.shared.keepOnly(instanceIds: nil)
+        CameraSession.keepOnly(widgetIds: nil)
         usesEnvironmentCredentials = fromEnvironment
         phase = .loading
         stopRealtime()
@@ -388,6 +390,8 @@ final class AppModel {
                 diagnosticDone = true
                 Task { await runDiagnostic(client) }
             }
+            // Caméras : page chargée et offre WebRTC prête avant la première ouverture du panneau.
+            CameraSession.prewarm(snapshot, currentDashboard: currentDashboard)
             // Widgets web retirés des dashboards : on libère leur page.
             WidgetWebViewCache.shared.keepOnly(instanceIds: Set(snapshot.dashboards.flatMap { $0.widgets.map(\.id) }))
             startRealtimeIfNeeded(client)
@@ -451,6 +455,19 @@ final class AppModel {
                 widgetLog.error("Chargement \(String(describing: kind), privacy: .public) : \(error.localizedDescription, privacy: .public)")
             }
         }
+    }
+
+    // MARK: Vidéo
+
+    /// Négociation WebRTC d'une caméra (voir CameraSession).
+    func videoOffer(videoId: String, sdp: String) async throws -> VideoAnswer {
+        guard let client else { throw HomeyError.invalidResponse }
+        return try await client.videoOffer(videoId: videoId, sdp: sdp)
+    }
+
+    func videoKeepAlive(videoId: String, streamId: String) async throws {
+        guard let client else { throw HomeyError.invalidResponse }
+        try await client.videoKeepAlive(videoId: videoId, streamId: streamId)
     }
 
     /// Image de la Homey (pochette d'album…), gardée en mémoire tant que sa version ne change pas.

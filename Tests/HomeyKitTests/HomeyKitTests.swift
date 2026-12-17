@@ -413,3 +413,32 @@ struct DemoHomeyTests {
         DemoHomey.reset()
     }
 }
+
+@Suite("Vidéo")
+struct VideoTests {
+    /// Forme relevée sur Homey 13.6 (sonnette Nest), identifiants remplacés.
+    @Test func deviceVideos() throws {
+        let device = try JSONDecoder().decode(Device.self, from: Data(#"""
+        {"id": "d", "name": "Sonnette", "class": "doorbell", "videos": [{"id": "main", "title": "Live", "type": "camera",
+         "videoObj": {"id": "v-uuid", "type": "webrtc", "options": {"dataChannel": false}, "ownerUri": "homey:app:com.google.nest"}}]}
+        """#.utf8))
+        let video = try #require(device.video("main"))
+        #expect(video.streamVideoId == "v-uuid")
+        #expect(video.wantsDataChannel == false)
+        #expect(device.video("autre")?.id == "main") // repli sur la première
+        #expect(device.video(nil)?.id == "main")
+
+        let plain = try JSONDecoder().decode(Device.self, from: Data(#"{"id": "p", "name": "Prise"}"#.utf8))
+        #expect(plain.videos.isEmpty)
+        #expect(plain.video("main") == nil)
+    }
+
+    @Test func videoAnswer() throws {
+        let answer = try #require(VideoAnswer(.object(["answerSdp": .string("v=0\r\n"), "streamId": .string("LMS_x")])))
+        #expect(answer.sdp == "v=0\r\n")
+        #expect(answer.streamId == "LMS_x")
+        #expect(VideoAnswer(.string("v=0\r\no=-"))?.streamId == nil)
+        #expect(VideoAnswer(.object(["streamId": .string("x")])) == nil)
+        #expect(VideoAnswer(.string("erreur")) == nil)
+    }
+}
