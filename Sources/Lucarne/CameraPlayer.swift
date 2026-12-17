@@ -16,7 +16,7 @@ let videoLog = Logger(subsystem: "app.lucarne.mac", category: "video")
 /// 3. Keep-alive toutes les minutes si la caméra a donné un `streamId` (les sonnettes Nest sur batterie le refusent).
 ///
 /// Réactivité : les sessions sont créées dès le chargement des dashboards (page chargée, offre préparée
-/// à l'avance), le direct démarre dès le clic sur l'icône de la barre des menus ou le raccourci, et la dernière
+/// à l'avance), le direct démarre dès le clic sur l'icône de la barre des menus, et la dernière
 /// image reste affichée pendant la connexion.
 ///
 /// Le flux ne tourne que panneau ouvert, et au plus 5 minutes d'affilée : une sonnette sur batterie ne doit pas
@@ -105,7 +105,7 @@ final class CameraSession {
         keepOnly(widgetIds: cameras)
     }
 
-    /// Clic sur l'icône de la barre des menus, ou raccourci : relance tout de suite les caméras qui étaient
+    /// Clic sur l'icône de la barre des menus : relance tout de suite les caméras qui étaient
     /// à l'écran à la dernière fermeture, sans attendre que le panneau soit affiché. Si le clic ferme le panneau
     /// (carte visible), rien ne se passe.
     static func panelWillOpen(trigger: String) {

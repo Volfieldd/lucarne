@@ -153,12 +153,8 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            Section("Démarrage et raccourci") {
+            Section("Démarrage") {
                 LaunchAtLoginToggle()
-                Toggle("Ouvrir le panneau avec \(GlobalHotKey.label)", isOn: $model.hotKeyEnabled)
-                Text("Le raccourci marche depuis n'importe quelle app.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
             Section("Barre de menus") {
                 Toggle("Afficher la puissance instantanée", isOn: $model.showPowerInMenuBar)

@@ -24,7 +24,7 @@ Ta Homey sur ta barre de menus
 **Texte promotionnel** (≤ 170)
 
 ```
-Les dashboards de ta Homey dans la barre de menus : lumières, thermostats, énergie, flows, caméras. Un clic, ou Contrôle + Option + H depuis n'importe quelle app.
+Les dashboards de ta Homey dans la barre de menus : lumières, thermostats, énergie, flows, caméras. Un clic sur l'icône, et ta maison est là.
 ```
 
 **Mots-clés** (≤ 100)
@@ -38,7 +38,7 @@ Le mot « homey » est déjà dans la description et le sous-titre ; ne pas le r
 **Description**
 
 ```
-Lucarne affiche les dashboards de ta Homey dans la barre de menus du Mac. Un clic sur l'icône, ou le raccourci Contrôle + Option + H depuis n'importe quelle app, et ta maison est là : pas de navigateur à ouvrir, pas de page à charger.
+Lucarne affiche les dashboards de ta Homey dans la barre de menus du Mac. Un clic sur l'icône, et ta maison est là : pas de navigateur à ouvrir, pas de page à charger.
 
 Lucarne lit les dashboards que tu as construits dans l'app Homey et les affiche sous forme de tuiles natives. Si tu n'en as pas, il affiche tes appareils favoris.
 
@@ -115,7 +115,7 @@ Your Homey in the menu bar
 **Promotional text** (≤ 170)
 
 ```
-Your Homey dashboards in the menu bar: lights, thermostats, energy, flows, cameras. One click, or Control + Option + H from any app.
+Your Homey dashboards in the menu bar: lights, thermostats, energy, flows, cameras. One click and your home is right there.
 ```
 
 **Keywords** (≤ 100)
@@ -127,7 +127,7 @@ home automation,smart home,dashboard,menu bar,widgets,thermostat,lights,camera,e
 **Description**
 
 ```
-Lucarne puts your Homey dashboards in the Mac menu bar. Click the icon, or press Control + Option + H from any app, and your home is right there: no browser to open, no page to load.
+Lucarne puts your Homey dashboards in the Mac menu bar. Click the icon and your home is right there: no browser to open, no page to load.
 
 Lucarne reads the dashboards you built in the Homey app and shows them as native tiles. If you have none, it shows your favorite devices.
 
@@ -195,7 +195,7 @@ THIRD-PARTY WIDGETS
 Widgets from other Homey apps are web pages served by the user's own Homey. They are shown as they are in a web view inside the panel.
 
 OTHER
-- "Open at login" uses SMAppService; the global shortcut (Control-Option-H) uses RegisterEventHotKey. No accessibility permission is needed.
+- "Open at login" uses SMAppService.
 - The API key is stored in the user's Keychain.
 - Lucarne is independent. It is not affiliated with Athom B.V. Homey is mentioned only to say what the app works with.
 

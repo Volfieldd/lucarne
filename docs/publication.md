@@ -41,7 +41,7 @@ Rappels pour plus tard : gratuit jusqu'à 100 utilisateurs ; jeton d'accès d'un
 L'app sandboxée a ses propres réglages : il faut se reconnecter une fois. macOS peut demander l'accès au réseau local (accepter) et l'accès à la clé déjà rangée dans le Trousseau.
 - connexion à ta vraie Homey et enregistrement de la clé ;
 - découverte automatique de la Homey (Bonjour) ;
-- ouverture à l'ouverture de session et raccourci Contrôle + Option + H.
+- ouverture à l'ouverture de session.
 
 ### Ce que tu fais pour publier
 

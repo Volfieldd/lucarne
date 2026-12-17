@@ -76,9 +76,9 @@ Les tests tournent sur des données fictives (`Tests/HomeyKitTests/Fixtures`). S
 
 « Essayer sans Homey », sur l'écran de connexion, ouvre une maison fictive (`Sources/HomeyKit/DemoHomey.swift`) : deux dashboards, des actions qui modifient l'état en mémoire. En développement : `open --env LUCARNE_DEMO=1 build/Lucarne.app` (sans toucher aux réglages enregistrés).
 
-## Démarrage et raccourci
+## Démarrage
 
-Dans les réglages : ouverture à l'ouverture de session (SMAppService) et raccourci global Contrôle + Option + H qui ouvre ou ferme le panneau depuis n'importe quelle app (RegisterEventHotKey, sans autorisation d'accessibilité).
+Dans les réglages : ouverture à l'ouverture de session (SMAppService).
 
 ## Signature
 
@@ -133,7 +133,7 @@ Le direct passe par WebRTC, dans une WKWebView (`CameraPlayer.swift`), sans bibl
 2. Lucarne poste l'offre à `POST /api/manager/videos/video/<videoObj.id>/offer` (`{ "offer": "<SDP>" }`) avec la clé API, et rend `answerSdp` à la page ;
 3. si la réponse contient un `streamId`, keep-alive toutes les minutes (`…/keep-alive`). Les sonnettes Nest sur batterie le refusent.
 
-Pour gagner du temps : les sessions sont créées dès le chargement des dashboards, avec une offre WebRTC préparée à l'avance. Le direct démarre dès le clic sur l'icône de la barre des menus (ou Contrôle + Option + H) si la caméra était à l'écran à la dernière fermeture. La dernière image, gardée en mémoire, reste affichée pendant la connexion. Comptez environ 4 s jusqu'à l'image avec la sonnette Nest : 1,1 à 1,7 s de réponse de Google, 0,3 s de connexion, puis 2,1 à 2,5 s pour que la sonnette réveille sa caméra et envoie sa première image complète. Lucarne n'y ajoute qu'une dizaine de millisecondes.
+Pour gagner du temps : les sessions sont créées dès le chargement des dashboards, avec une offre WebRTC préparée à l'avance. Le direct démarre dès le clic sur l'icône de la barre des menus si la caméra était à l'écran à la dernière fermeture. La dernière image, gardée en mémoire, reste affichée pendant la connexion. Comptez environ 4 s jusqu'à l'image avec la sonnette Nest : 1,1 à 1,7 s de réponse de Google, 0,3 s de connexion, puis 2,1 à 2,5 s pour que la sonnette réveille sa caméra et envoie sa première image complète. Lucarne n'y ajoute qu'une dizaine de millisecondes.
 
 Le flux ne tourne que lorsque la carte est réellement visible : panneau ouvert, fenêtre non masquée, et au moins un quart de la carte dans la zone de défilement (une caméra en bas d'un long dashboard démarre quand on y descend et s'arrête quand on remonte). Chaque carte a son propre lecteur : la même caméra peut figurer deux fois à l'écran. Il s'arrête à la fermeture et au bout de 5 minutes, avec un bouton « Reprendre ». Le lancement automatique suit le réglage `autoplay` du widget. Il n'y a pas de serveur STUN : la connexion s'établit sans.
 
