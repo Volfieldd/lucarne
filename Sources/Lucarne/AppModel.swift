@@ -53,7 +53,14 @@ final class AppModel {
     var hiddenDashboardIDs: Set<String> {
         didSet {
             UserDefaults.standard.set(Array(hiddenDashboardIDs), forKey: "hiddenDashboardIDs")
-            updateRealtimeSubscriptions()
+            // Le dashboard affiché vient d'être masqué : on retient franchement le premier visible, pour que
+            // `selectedDashboardID` recharge ses courbes et ses données (sinon : vides jusqu'à 5 minutes).
+            if let selected = selectedDashboardID, hiddenDashboardIDs.contains(selected),
+               let fallback = currentDashboard, fallback.id != selected {
+                selectedDashboardID = fallback.id // met aussi à jour les abonnements temps réel
+            } else {
+                updateRealtimeSubscriptions()
+            }
         }
     }
 
