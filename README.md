@@ -1,8 +1,25 @@
 # Lucarne
 
-*Nom de travail.* Ton dashboard Homey, dans la barre de menus du Mac.
+Ton dashboard Homey, dans la barre de menus du Mac.
 
-Lucarne lit les Dashboards que tu as construits dans l'app mobile Homey et les affiche sous forme de tuiles natives. S'il n'y a aucun dashboard, il affiche tes appareils favoris. Il se connecte en local, avec une clé API, à une Homey Pro (2023), une Pro mini ou une Homey Self-Hosted Server.
+Lucarne lit les Dashboards que tu as construits dans l'app mobile Homey et les affiche sous forme de tuiles natives : lumières, thermostats, consommation, flows, ambiances, météo, notifications, widgets d'apps. S'il n'y a aucun dashboard, il affiche tes appareils favoris. Il se connecte en local, avec une clé API, à une Homey Pro (2023), une Pro mini ou une Homey Self-Hosted Server. Il ne collecte aucune donnée.
+
+<p>
+  <img src="docs/images/demo-maison.png" width="300" alt="Le dashboard « Maison » du mode démo : météo, salon à 20,6°, consommation, lampadaire, appareils favoris, ambiances, flows">
+  <img src="docs/images/demo-energie.png" width="300" alt="Le dashboard « Énergie et chauffage » du mode démo">
+</p>
+
+*Captures du mode démo, une maison fictive.*
+
+- **Aide et questions fréquentes :** [volfieldd.github.io/lucarne/support.html](https://volfieldd.github.io/lucarne/support.html)
+- **Signaler un problème ou proposer une idée :** [ouvrir un ticket](https://github.com/Volfieldd/lucarne/issues/new/choose). Ne colle jamais ta clé API.
+- **Confidentialité :** [volfieldd.github.io/lucarne/confidentialite.html](https://volfieldd.github.io/lucarne/confidentialite.html)
+
+*Lucarne n'est ni développé ni soutenu par Athom. Homey est une marque d'Athom B.V.*
+
+---
+
+## Développer
 
 Cadrage et étude comparative : [docs/cadrage.md](docs/cadrage.md).
 

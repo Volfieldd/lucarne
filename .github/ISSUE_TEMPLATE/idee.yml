@@ -1,0 +1,11 @@
+name: Une idée / An idea
+description: Une amélioration ou un widget à prendre en charge. An improvement or a widget to support.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idee
+    attributes:
+      label: L'idée / The idea
+      description: Ce que tu aimerais faire avec Lucarne, et pourquoi. What you would like to do with Lucarne, and why.
+    validations:
+      required: true

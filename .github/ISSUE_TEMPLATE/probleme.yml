@@ -1,0 +1,48 @@
+name: Un problème / A problem
+description: Quelque chose ne marche pas comme prévu. Something does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Ne colle jamais ta clé API Homey, ni l'adresse de ta Homey si elle est accessible depuis Internet.**
+        **Never paste your Homey API key, nor your Homey's address if it can be reached from the Internet.**
+  - type: textarea
+    id: quoi
+    attributes:
+      label: Ce qui se passe / What happens
+      description: Ce que tu as fait, ce que tu attendais, ce qui s'est passé. What you did, what you expected, what happened.
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: Version de macOS / macOS version
+      placeholder: "15.2"
+    validations:
+      required: true
+  - type: input
+    id: lucarne
+    attributes:
+      label: Version de Lucarne / Lucarne version
+      description: Réglages de Lucarne, ou menu Lucarne → À propos. Lucarne settings, or Lucarne menu → About.
+      placeholder: "0.1.0"
+  - type: dropdown
+    id: homey
+    attributes:
+      label: Modèle de Homey / Homey model
+      options:
+        - Homey Pro (2023)
+        - Homey Pro mini
+        - Homey Self-Hosted Server
+        - Autre / Other
+  - type: textarea
+    id: widget
+    attributes:
+      label: Widget concerné / Widget involved
+      description: Si le problème touche un widget, son type (appareil, flows, météo, widget d'app…). If a widget is involved, its kind.
+  - type: textarea
+    id: capture
+    attributes:
+      label: Capture d'écran / Screenshot
+      description: Facultatif. Masque ce que tu ne veux pas montrer. Optional. Hide anything you do not want to show.
