@@ -7,16 +7,18 @@ Limites d'Apple : nom 30 caractères, sous-titre 30, texte promotionnel 170, mot
 
 ## Français (langue principale)
 
-**Nom** (7)
+**Nom** (17)
 
 ```
-Lucarne
+Lucarne Dashboard
 ```
+
+« Lucarne » seul est déjà pris dans l'App Store. Le nom du store peut différer du nom de l'app sur le Mac (`CFBundleName` reste « Lucarne »).
 
 **Sous-titre** (≤ 30)
 
 ```
-Tes dashboards Homey, au Mac
+Ta Homey sur ta barre de menus
 ```
 
 **Texte promotionnel** (≤ 170)
@@ -101,13 +103,13 @@ https://volfieldd.github.io/lucarne/confidentialite.html
 **Name**
 
 ```
-Lucarne
+Lucarne Dashboard
 ```
 
 **Subtitle** (≤ 30)
 
 ```
-Your Homey dashboards, on Mac
+Your Homey in the menu bar
 ```
 
 **Promotional text** (≤ 170)
