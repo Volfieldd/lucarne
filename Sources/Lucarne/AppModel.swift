@@ -64,18 +64,6 @@ final class AppModel {
         }
     }
 
-    /// Raccourci global ⌃⌥H pour ouvrir le panneau.
-    var hotKeyEnabled: Bool {
-        didSet {
-            UserDefaults.standard.set(hotKeyEnabled, forKey: "hotKeyEnabled")
-            GlobalHotKey.shared.setEnabled(hotKeyEnabled)
-        // Développement : LUCARNE_TEST_TOGGLE=1 ouvre le panneau comme le raccourci, 6 s après le lancement.
-        if ProcessInfo.processInfo.environment["LUCARNE_TEST_TOGGLE"] == "1" {
-            Task { try? await Task.sleep(for: .seconds(6)); PanelToggle.toggle() }
-        }
-        }
-    }
-
     var showPowerInMenuBar: Bool {
         didSet { UserDefaults.standard.set(showPowerInMenuBar, forKey: "showPowerInMenuBar") }
     }
@@ -103,8 +91,6 @@ final class AppModel {
         // Développement : LUCARNE_PREVIEW_DASHBOARD=<id ou nom> ouvre ce dashboard (captures), sans le retenir.
         if let id = previewDashboard { selectedDashboardID = id }
         showPowerInMenuBar = UserDefaults.standard.object(forKey: "showPowerInMenuBar") as? Bool ?? true
-        hotKeyEnabled = UserDefaults.standard.object(forKey: "hotKeyEnabled") as? Bool ?? true
-        GlobalHotKey.shared.setEnabled(hotKeyEnabled)
 
         // Rafraîchit à l'ouverture du panneau (sa fenêtre devient « key »).
         windowObserver = NotificationCenter.default.addObserver(

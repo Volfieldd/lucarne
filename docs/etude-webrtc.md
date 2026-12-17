@@ -118,7 +118,7 @@ Mesures dans la fenêtre d'aperçu, avec une offre préparée à l'avance (ms de
 
 Ce qui a été fait :
 - **Préchauffage** : les sessions sont créées dès le chargement des dashboards ; la page garde une connexion préparée (offre et collecte ICE), renouvelée toutes les 9 minutes.
-- **Démarrage au clic** : un moniteur d'événements repère le clic sur l'icône de la barre des menus, et le raccourci ⌃⌥H passe par le même chemin. Les caméras qui étaient à l'écran à la dernière fermeture démarrent avant que le panneau ne s'affiche. Si la carte n'est pas visible 3 s plus tard (autre dashboard, autre colonne), le direct s'arrête et ce démarrage anticipé n'est plus retenté.
+- **Démarrage au clic** : un moniteur d'événements repère le clic sur l'icône de la barre des menus. Les caméras qui étaient à l'écran à la dernière fermeture démarrent avant que le panneau ne s'affiche. Si la carte n'est pas visible 3 s plus tard (autre dashboard, autre colonne), le direct s'arrête et ce démarrage anticipé n'est plus retenté.
 - **Dernière image** : copiée dans un canvas à l'arrêt, affichée sous la vidéo avec son heure pendant la connexion suivante. Elle reste en mémoire, rien n'est écrit sur le disque.
 
 Écart : la carte attendait 2,2 s de plus que prévu dans un des essais. Ce n'était pas le lecteur : la fenêtre d'aperçu était masquée par une autre app, et le lecteur attendait à juste titre qu'elle redevienne visible.
