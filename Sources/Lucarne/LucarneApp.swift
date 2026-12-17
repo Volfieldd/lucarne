@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        MainActor.assumeIsolated { PanelOpenSignal.install() }
         // Développement : LUCARNE_PREVIEW=1 ouvre aussi le panneau dans une fenêtre ordinaire (captures, tests).
         guard ProcessInfo.processInfo.environment["LUCARNE_PREVIEW"] == "1" else { return }
         let window = NSWindow(
@@ -44,6 +45,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.contentView = NSHostingView(rootView: PanelView().environment(AppModel.shared))
         window.center()
         window.makeKeyAndOrderFront(nil)
+        // Au premier plan : une fenêtre masquée ne lance pas les caméras (voir CameraHostView).
+        NSApp.activate()
+        // LUCARNE_PREVIEW_FLOAT=1 : l'aperçu reste au-dessus des autres apps (mesures des caméras).
+        if ProcessInfo.processInfo.environment["LUCARNE_PREVIEW_FLOAT"] == "1" { window.level = .floating }
         previewWindow = window
     }
 }

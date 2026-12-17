@@ -19,6 +19,25 @@ public enum HomeyError: Error, LocalizedError, Sendable {
     }
 }
 
+/// Réponse à une offre WebRTC : `{ answerSdp, streamId }` (relevé sur Homey 13, caméra Nest).
+public struct VideoAnswer: Sendable, Hashable {
+    public let sdp: String
+    /// Présent quand la caméra accepte le keep-alive.
+    public let streamId: String?
+
+    public init?(_ value: JSONValue) {
+        if let sdp = value.stringValue, sdp.hasPrefix("v=") {
+            self.sdp = sdp
+            streamId = nil
+            return
+        }
+        guard let object = value.objectValue,
+              let sdp = object["answerSdp"]?.stringValue ?? object["sdp"]?.stringValue else { return nil }
+        self.sdp = sdp
+        streamId = object["streamId"]?.stringValue
+    }
+}
+
 /// Client minimal de la Web API locale Homey, authentifié par clé API (`Authorization: Bearer`).
 /// Fonctionne avec Homey Pro (2023), Pro mini et Homey Self-Hosted Server.
 public struct HomeyClient: Sendable {
@@ -142,6 +161,24 @@ public struct HomeyClient: Sendable {
     /// Traductions d'une app (utilisées par `Homey.__` dans ses widgets).
     public func appLocales(appId: String) async throws -> JSONValue {
         try await get("/api/manager/apps/app/\(escape(appId))/locale")
+    }
+
+    // MARK: Vidéo (ManagerVideos, spec de homey-api)
+
+    /// Négociation WebRTC : envoie l'offre SDP complète du client (candidats inclus, pas de trickle),
+    /// renvoie la réponse SDP de la caméra. `videoId` est `DeviceVideo.streamVideoId`.
+    public func videoOffer(videoId: String, sdp: String) async throws -> VideoAnswer {
+        let data = try await send("POST", "/api/manager/videos/video/\(escape(videoId))/offer", body: ["offer": .string(sdp)])
+        let value = (try? JSONDecoder().decode(JSONValue.self, from: data)) ?? .string(String(decoding: data, as: UTF8.self))
+        guard let answer = VideoAnswer(value) else { throw HomeyError.invalidResponse }
+        return answer
+    }
+
+    /// Prolonge un flux WebRTC (caméras qui coupent au bout de quelques minutes).
+    /// Certaines le refusent : les sonnettes Nest sur batterie répondent HTTP 500.
+    public func videoKeepAlive(videoId: String, streamId: String) async throws {
+        _ = try await send("POST", "/api/manager/videos/video/\(escape(videoId))/keep-alive",
+                           body: ["streamId": .string(streamId)])
     }
 
     // MARK: Insights

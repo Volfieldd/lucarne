@@ -139,8 +139,9 @@ struct PanelView: View {
 
     @ViewBuilder
     private var tiles: some View {
-        if let dashboard = model.currentDashboard, !dashboard.widgets.isEmpty {
-            let columns = dashboard.columns.filter { !$0.widgets.isEmpty }
+        // Avec LUCARNE_PREVIEW_ONLY, les colonnes sans widget retenu disparaissent aussi.
+        let columns = model.currentDashboard?.columns.filter { !$0.widgets.filter(Self.previewFilter).isEmpty } ?? []
+        if !columns.isEmpty {
             let index = min(columnIndex, max(columns.count - 1, 0))
             VStack(spacing: 8) {
                 // Comme sur le mobile, un dashboard peut avoir plusieurs colonnes : une page par colonne.
