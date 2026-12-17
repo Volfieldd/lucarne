@@ -52,6 +52,8 @@ L'app sandboxée a ses propres réglages : il faut se reconnecter une fois. macO
 5. Notes pour la revue : « Lucarne a besoin d'une Homey (box domotique d'Athom). Pour tester sans Homey : écran de connexion › Essayer sans Homey. Les widgets d'apps tierces sont des pages servies par la Homey de l'utilisateur, affichées telles quelles. »
 6. Accepter les contrats du programme développeur dans App Store Connect si ce n'est pas déjà fait.
 
+**Page de support :** `docs/support.html` (mise en route, questions fréquentes, contact par les tickets GitHub de `Volfieldd/lucarne`, dépôt public à créer). Copie privée sur claude.ai, à rendre publique comme la suivante.
+
 **Politique de confidentialité :** `docs/confidentialite.html` (français et anglais). Une copie privée existe sur claude.ai ; pour l'App Store, il faut une adresse publique : partage-la par lien public depuis claude.ai, ou héberge le fichier (par exemple GitHub Pages).
 
 ## Sources

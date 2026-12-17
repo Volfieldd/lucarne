@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support de Lucarne</title>
+<meta name="claude:search" content="Page d'aide et de contact de Lucarne, une app de barre des menus macOS qui affiche les dashboards d'une Homey. Mise en route, questions fréquentes dépliables et bouton pour écrire au développeur, en français puis en anglais, sous un bandeau de nuit avec une lucarne éclairée. Aussi appelée support, FAQ ou aide.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1626);--ink:light-dark(#17203a,#e8ecf5);--soft:light-dark(#4a5570,#a9b3c9);--panel:light-dark(#eef2fa,#18223a);--amber:#ffb23f;--night:#16213f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+header{background:linear-gradient(180deg,#121b35,#2c487a);color:#f3f5fb;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:center}
+header svg{width:100%;max-height:300px}
+h1,h2{font-family:Outfit,system-ui,sans-serif;line-height:1.08;font-weight:600}
+h1{font-size:clamp(34px,5vw,52px);margin:0 0 16px}
+header p{font-size:18px;max-width:34em;margin:0 0 10px;color:#d6dcec}
+header strong{color:var(--amber)}
+nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+nav a{color:#16213f;background:var(--amber);border-radius:999px;padding:10px 18px;text-decoration:none;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
+nav a:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+main{max-width:1240px;margin:0 auto}
+article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
+section{max-width:70ch}
+h2{font-size:clamp(26px,3.2vw,34px);margin:0 0 6px}
+h3{font-size:17px;margin:26px 0 6px}
+p,li{color:var(--ink)}
+.meta{color:var(--soft);font-size:14px;margin:0 0 18px}
+.key{background:var(--panel);border-left:4px solid var(--amber);padding:14px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+ul{padding-left:20px}li{margin:5px 0}
+a{color:inherit}
+footer{color:var(--soft);font-size:14px;border-top:1px solid var(--panel)}
+@media(max-width:820px){header,article{grid-template-columns:minmax(0,1fr)}header svg{max-height:200px}}
+
+details{background:var(--panel);border-radius:10px;padding:12px 16px;margin:10px 0}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+details p,details ol,details ul{margin:10px 0 4px}
+ol{padding-left:22px}
+.contact{display:inline-flex;align-items:center;min-height:44px;background:var(--amber);color:#16213f;border-radius:999px;padding:10px 20px;font-weight:600;text-decoration:none;margin:6px 0}
+</style>
+</head>
+<body>
+<header class="band">
+  <div>
+    <h1>Support de Lucarne</h1>
+    <p><strong>Connecte ta Homey en deux minutes</strong>, puis retrouve tes dashboards dans la barre des menus. Une question ? Écris sur GitHub.</p>
+    <p lang="en">Connect your Homey in two minutes. Questions? Write on GitHub.</p>
+    <nav class="scroll"><a href="#fr">Français</a><a href="#en">English</a></nav>
+  </div>
+  <svg viewBox="0 0 400 300" role="img" aria-label="Une lucarne éclairée sur un toit, la nuit">
+    <defs>
+      <linearGradient id="win" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe29a"/><stop offset="1" stop-color="#ffae3b"/></linearGradient>
+      <linearGradient id="roof" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a566f"/><stop offset="1" stop-color="#232a3b"/></linearGradient>
+      <radialGradient id="glow"><stop offset="0" stop-color="#ffc452" stop-opacity=".55"/><stop offset="1" stop-color="#ffc452" stop-opacity="0"/></radialGradient>
+    </defs>
+    <g fill="#fff6d8"><circle cx="40" cy="40" r="2.5"/><circle cx="120" cy="22" r="1.8"/><circle cx="330" cy="36" r="2.4"/><circle cx="370" cy="96" r="1.6"/><circle cx="250" cy="18" r="1.5"/></g>
+    <path d="M0 210 L400 130 L400 300 L0 300 Z" fill="url(#roof)"/>
+    <g stroke="#000" stroke-opacity=".18" stroke-width="3"><path d="M0 238 L400 158"/><path d="M0 266 L400 186"/><path d="M0 294 L400 214"/></g>
+    <circle cx="200" cy="150" r="120" fill="url(#glow)"/>
+    <path d="M140 230 V128 L200 74 L260 128 V230 Z" fill="#e9e2d3"/>
+    <path d="M128 132 L200 66 L272 132" fill="none" stroke="#1f2636" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="164" y="120" width="72" height="88" rx="7" fill="url(#win)" stroke="#1f2636" stroke-width="6"/>
+    <path d="M200 120 V208 M164 160 H236" stroke="#6b4a1e" stroke-width="5"/>
+  </svg>
+</header>
+<main class="band">
+<article>
+<section id="fr" lang="fr">
+  <h2>En français</h2>
+  <p class="meta">Lucarne, app de barre des menus pour macOS · version 0.1</p>
+  <div class="key">Une question, un problème, une idée ? Ouvre un ticket sur GitHub : décris ce que tu as fait, ce que tu attendais et ce qui s'est passé, avec ta version de macOS. Ne colle jamais ta clé API.<br><a class="contact" href="https://github.com/Volfieldd/lucarne/issues">Écrire sur GitHub</a></div>
+  <details open><summary>Ce qu'il faut</summary><ul><li>Un Mac avec macOS 14 ou plus récent.</li><li>Une Homey qui permet de créer des clés API (Homey Pro récente ou Homey Self-Hosted Server), joignable depuis le Mac.</li><li>Au moins un dashboard, créé dans l'app mobile Homey.</li></ul></details><details open><summary>Se connecter en deux minutes</summary><ol><li>Dans la web app Homey (my.homey.app) : <b>Réglages → API Keys</b>, crée une clé. Coche au moins la lecture des dashboards, appareils, zones et flows, et le contrôle des appareils ; ajoute ambiances, Logique, énergie, Insights, utilisateurs et notifications pour que tous les widgets marchent.</li><li>Ouvre Lucarne depuis la barre des menus. Ta Homey apparaît souvent dans « Trouvées sur le réseau » ; sinon, tape son adresse (exemple : 192.168.1.42 ou 192.168.1.42:4859 pour un serveur auto-hébergé).</li><li>Colle la clé et clique sur <b>Se connecter</b>. La clé est rangée dans le Trousseau du Mac.</li></ol></details><details><summary>« Impossible de se connecter »</summary><ul><li>Vérifie l'adresse : celle de ta Homey sur ton réseau, avec le port pour un serveur auto-hébergé.</li><li>Autorise le réseau local : <b>Réglages Système → Confidentialité et sécurité → Réseau local</b>, active Lucarne.</li><li>Une clé refusée (erreur 401 ou 403) : recrée-la avec les droits ci-dessus.</li></ul></details><details><summary>Utiliser Lucarne hors de chez soi</summary><p>Lucarne parle directement à ta Homey. Hors de chez toi, connecte ton Mac à ton réseau par un VPN (par exemple Tailscale) et utilise l'adresse de ta Homey sur ce VPN. Lucarne ne passe pas par le cloud Athom.</p></details><details><summary>Plusieurs dashboards</summary><p>Change de dashboard avec le menu sous le titre, les flèches, ⌘1 à ⌘9 ou un balayage. Masque ceux que tu ne veux pas dans les réglages de Lucarne.</p></details><details><summary>Un widget ne s'affiche pas comme sur le mobile</summary><p>Lucarne redessine les widgets de Homey pour le Mac. La vidéo en direct des caméras n'est pas encore prise en charge. Les widgets d'apps tierces sont les pages fournies par ces apps : leur aspect dépend d'elles. « Appareil introuvable » signifie que l'appareil choisi dans le widget n'existe plus sur ta Homey : choisis-en un autre dans l'app mobile.</p></details><details><summary>Raccourci et démarrage</summary><p>⌃⌥H ouvre ou ferme le panneau depuis n'importe quelle app. Dans les réglages de Lucarne, tu peux le désactiver et lancer Lucarne à l'ouverture de session.</p></details><details><summary>Essayer sans Homey</summary><p>Sur l'écran de connexion, « Essayer sans Homey » ouvre une maison fictive. Pour la quitter : réglages de Lucarne → « Quitter la démo et connecter ma Homey ».</p></details>
+  <p class="meta">Confidentialité : Lucarne ne collecte aucune donnée. <a href="https://claude.ai/artifact/3WMRkRd3pZKfzFuVEH8dRQ">Politique de confidentialité</a></p>
+</section>
+<section id="en" lang="en">
+  <h2>In English</h2>
+  <p class="meta">Lucarne, a macOS menu bar app · version 0.1</p>
+  <div class="key">A question, a problem, an idea? Open an issue on GitHub: say what you did, what you expected and what happened, with your macOS version. Never paste your API key.<br><a class="contact" href="https://github.com/Volfieldd/lucarne/issues">Write on GitHub</a></div>
+  <details open><summary>What you need</summary><ul><li>A Mac running macOS 14 or later.</li><li>A Homey that lets you create API keys (a recent Homey Pro or Homey Self-Hosted Server), reachable from the Mac.</li><li>At least one dashboard, created in the Homey mobile app.</li></ul></details><details open><summary>Connect in two minutes</summary><ol><li>In the Homey web app (my.homey.app): <b>Settings → API Keys</b>, create a key. Tick at least reading dashboards, devices, zones and flows, and controlling devices; add moods, Logic, energy, Insights, users and notifications so every widget works.</li><li>Open Lucarne from the menu bar. Your Homey often shows up under “Trouvées sur le réseau” (found on the network); otherwise type its address (for example 192.168.1.42, or 192.168.1.42:4859 for a self-hosted server).</li><li>Paste the key and click <b>Se connecter</b> (connect). The key is stored in the Mac's Keychain.</li></ol></details><details><summary>“Can't connect”</summary><ul><li>Check the address: your Homey's address on your network, with the port for a self-hosted server.</li><li>Allow local network access: <b>System Settings → Privacy &amp; Security → Local Network</b>, turn Lucarne on.</li><li>A rejected key (error 401 or 403): create it again with the rights above.</li></ul></details><details><summary>Using Lucarne away from home</summary><p>Lucarne talks directly to your Homey. Away from home, connect your Mac to your network through a VPN (Tailscale, for example) and use your Homey's address on that VPN. Lucarne does not go through the Athom cloud.</p></details><details><summary>Several dashboards</summary><p>Switch dashboards with the menu under the title, the arrows, ⌘1 to ⌘9 or a swipe. Hide the ones you don't want in Lucarne's settings.</p></details><details><summary>A widget looks different from the mobile app</summary><p>Lucarne redraws Homey's widgets for the Mac. Live camera video isn't supported yet. Third-party app widgets are pages provided by those apps; their look is up to them. “Appareil introuvable” (device not found) means the device chosen in the widget no longer exists on your Homey: pick another one in the mobile app.</p></details><details><summary>Shortcut and launch at login</summary><p>⌃⌥H opens or closes the panel from any app. In Lucarne's settings you can turn it off and launch Lucarne at login.</p></details><details><summary>Trying it without a Homey</summary><p>On the connection screen, “Essayer sans Homey” opens a fictional home. To leave it: Lucarne's settings → “Quitter la démo et connecter ma Homey” (leave the demo).</p></details>
+  <p class="meta">Privacy: Lucarne collects no data. <a href="https://claude.ai/artifact/3WMRkRd3pZKfzFuVEH8dRQ">Privacy policy</a></p>
+</section>
+</article>
+</main>
+<footer class="band">
+  <p>Lucarne n'est ni éditée ni approuvée par Athom. Homey est une marque d'Athom B.V. · Lucarne is not made or endorsed by Athom. Homey is a trademark of Athom B.V.</p>
+</footer>
+</body>
+</html>
