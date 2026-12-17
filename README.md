@@ -51,6 +51,18 @@ Les tests tournent sur des données fictives (`Tests/HomeyKitTests/Fixtures`). S
 | `Sources/Lucarne` | App SwiftUI : `MenuBarExtra`, cartes, hôte des widgets d'apps (`WidgetWebView`), connexion, réglages |
 | `scripts/` | Sonde de l'API, faux serveur Homey, fabrication du `.app` |
 
+## Démarrage et raccourci
+
+Dans les réglages : ouverture à l'ouverture de session (SMAppService) et raccourci global ⌃⌥H qui ouvre ou ferme le panneau depuis n'importe quelle app (RegisterEventHotKey, sans autorisation d'accessibilité).
+
+## Signature
+
+`scripts/build-app.sh` signe avec le premier certificat « Developer ID Application » ou « Apple Development » du trousseau (ou `LUCARNE_SIGN_IDENTITY`), sinon ad hoc. Avec un vrai certificat, la signature ne change pas d'une compilation à l'autre : macOS ne redemande plus l'accès à la clé rangée dans le Trousseau.
+
+## Diagnostic
+
+`open --env LUCARNE_DIAG=1 build/Lucarne.app` note dans le journal (catégorie `diagnostic`) la structure des widgets inconnus et des routes en lecture seule dont ils dépendent, sans les textes. C'est ainsi qu'ont été relevés les formats des widgets ci-dessous.
+
 ## Plusieurs dashboards
 
 Le titre du panneau ouvre la liste des dashboards. On passe de l'un à l'autre avec les points sous l'en-tête, ⌘1…⌘9, les flèches ← → ou un balayage horizontal à deux doigts. Les réglages permettent d'en masquer. Le dernier affiché est retenu.
@@ -69,6 +81,23 @@ Style Centre de contrôle : modules gris sans ombre, couleur réservée à ce qu
 | Appareils d'une zone | Pastilles sur deux colonnes : icône, nom, valeur principale ; un clic bascule les appareils qui ont un interrupteur. Filtre de classes du widget respecté |
 | Courbe Insights | Valeur actuelle et petite courbe (min / max au survol) |
 | Piles faibles | Badge dans l'en-tête, liste au clic ; rien quand tout va bien |
+| Appareils favoris, liste d'appareils | Même grille de pastilles que « appareils d'une zone » |
+| Flows (favoris, liste) | Un bouton par flow ; un clic le lance (✓ ou ✗ pendant un instant) |
+| Ambiances (favorites, d'une zone, liste) | Un bouton par ambiance ; un clic l'active |
+| Enceinte (grande, petite) | Pochette, titre, artiste ; lecture / pause, suivant (et précédent, volume en grand format) |
+| Lumière, groupe de lumières | Interrupteur et variateur ; groupe en pastilles avec « Tout allumer » |
+| Variables | Nom et valeur ; les variables oui / non se basculent |
+| Prix dynamiques de l'électricité | Prix actuel et barres de la journée, du moins cher (vert) au plus cher (orange) |
+| Piles (liste) | Niveau de chaque appareil choisi |
+| Météo, prévisions | Température et ciel ; prévisions sur 6 jours |
+| Capteurs | Valeur de chaque capteur choisi |
+| Présence | Avatars, à la maison / absent / endormi |
+| Notifications (petite, grande) | Les 3 ou 8 dernières |
+| Page web | La page, dans le panneau |
+| Note | Le texte de la note |
+| Contrôles de zone | Lumières (un clic bascule), activité, enceintes, énergie, climat, piles |
+| Raccourcis de dashboards | Un bouton par dashboard |
+| Caméra | Signalée seulement : la vidéo en direct passe par WebRTC, pas encore géré |
 | Widget d'app tierce | La vraie page du widget, dans une WKWebView (voir ci-dessous) |
 
 ### Temps réel

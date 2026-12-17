@@ -146,6 +146,13 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            Section("Démarrage et raccourci") {
+                LaunchAtLoginToggle()
+                Toggle("Ouvrir le panneau avec \(GlobalHotKey.label)", isOn: $model.hotKeyEnabled)
+                Text("Le raccourci marche depuis n'importe quelle app.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Section("Barre de menus") {
                 Toggle("Afficher la puissance instantanée", isOn: $model.showPowerInMenuBar)
                 Text("Utilise le premier widget « énergie » du dashboard affiché.")
@@ -156,6 +163,34 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 460)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Interrupteur « ouvrir à l'ouverture de session », relu depuis macOS (l'utilisateur peut le changer
+/// dans Réglages Système).
+struct LaunchAtLoginToggle: View {
+    @State private var enabled = LaunchAtLogin.isEnabled
+    @State private var error: String?
+
+    var body: some View {
+        Toggle("Ouvrir Lucarne à l'ouverture de session", isOn: Binding(
+            get: { enabled },
+            set: { value in
+                do {
+                    try LaunchAtLogin.set(value)
+                    error = nil
+                } catch {
+                    self.error = error.localizedDescription
+                }
+                enabled = LaunchAtLogin.isEnabled
+            }
+        ))
+        if LaunchAtLogin.needsApproval {
+            Text("À valider dans Réglages Système › Général › Ouverture.").font(.caption).foregroundStyle(.orange)
+        }
+        if let error {
+            Text(error).font(.caption).foregroundStyle(.red)
+        }
     }
 }
 
