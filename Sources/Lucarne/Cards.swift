@@ -106,6 +106,25 @@ struct WidgetCard: View {
         case .insightsChartLine: InsightsCard(widget: widget)
         case .batteriesDeviceLow: EmptyView() // affiché en badge dans l'en-tête
         case .appWebview: AppWidgetCard(widget: widget)
+        case .devicesFavorites, .devicesCustom: DeviceListWidgetCard(widget: widget)
+        case .flowsFavorites, .flowsCustom: FlowsCard(widget: widget)
+        case .moodsFavorites, .moodsZone, .moodsCustom: MoodsCard(widget: widget)
+        case .speakerLarge, .speakerSmall: SpeakerCard(widget: widget)
+        case .lightDevice: LightDeviceCard(widget: widget)
+        case .lightGroup: LightGroupCard(widget: widget)
+        case .logicVariables: LogicVariablesCard(widget: widget)
+        case .energyDynamicPrices: DynamicPricesCard(widget: widget)
+        case .cameraLive: CameraCard(widget: widget)
+        case .batteriesDevices: BatteriesDevicesCard(widget: widget)
+        case .weather: WeatherCard(widget: widget)
+        case .weatherForecast: WeatherForecastCard(widget: widget)
+        case .sensorsSelection: SensorsCard(widget: widget)
+        case .usersAvatars: UsersAvatarsCard(widget: widget)
+        case .notificationsSmall, .notificationsLarge: NotificationsCard(widget: widget)
+        case .webFrame: WebFrameCard(widget: widget)
+        case .note: NoteCard(widget: widget)
+        case .zoneControls: ZoneControlsCard(widget: widget)
+        case .dashboardsShortcuts: DashboardShortcutsCard(widget: widget)
         case .unknown:
             Module(title: widget.title ?? widget.type, systemImage: "questionmark.square.dashed", dimmed: true) {
                 Caption(text: "Widget pas encore pris en charge")
@@ -294,26 +313,9 @@ struct DevicesZoneCard: View {
     @Environment(AppModel.self) private var model
     let widget: DashboardWidget
 
-    private let grid = [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)]
-
     var body: some View {
-        let devices = model.snapshot.devices(for: widget)
         let zoneName = widget.data.zoneId.flatMap { model.snapshot.zoneName($0) }
-        let onCount = devices.filter { $0.quickActionIsOn }.count
-        Module(
-            title: widget.displayTitle(zoneName ?? "Appareils"),
-            systemImage: "square.grid.2x2",
-            iconTint: onCount > 0 ? CardTint.device : nil
-        ) {
-            if devices.isEmpty {
-                Caption(text: "Aucun appareil dans cette zone")
-            } else {
-                LazyVGrid(columns: grid, spacing: 6) {
-                    ForEach(devices) { DevicePill(device: $0) }
-                }
-                .padding(.top, 4)
-            }
-        }
+        DeviceGridCard(title: widget.displayTitle(zoneName ?? "Appareils"), devices: model.snapshot.devices(for: widget))
     }
 }
 

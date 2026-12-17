@@ -1,6 +1,7 @@
 import AppKit
 import HomeyKit
 import Observation
+import OSLog
 import SwiftUI
 
 @MainActor
@@ -22,19 +23,29 @@ final class AppModel {
     private(set) var usesEnvironmentCredentials = false
     private(set) var homeyURL: URL?
     var actionError: String?
+    /// Ambiances, variables, flows, météo… demandés par les widgets du dashboard affiché.
+    private(set) var extras = DashboardExtras()
+    @ObservationIgnored private var extrasFetchedAt: [ExtraKind: Date] = [:]
+    @ObservationIgnored private var images: [String: (version: Double, image: NSImage)] = [:]
     /// Courbes Insights des widgets du dashboard affiché, par logId.
     private(set) var insights: [String: [InsightPoint]] = [:]
 
     var selectedDashboardID: String? {
         didSet {
-            UserDefaults.standard.set(selectedDashboardID, forKey: "selectedDashboardID")
+            // Les captures de développement ne changent pas le dashboard retenu de l'utilisateur.
+            if previewDashboard == nil { UserDefaults.standard.set(selectedDashboardID, forKey: "selectedDashboardID") }
             guard oldValue != selectedDashboardID else { return }
             if let current = currentDashboard {
                 let position = (visibleDashboards.firstIndex { $0.id == current.id } ?? 0) + 1
                 navigationLog.notice("Affiché : « \(current.name, privacy: .public) » (\(position)/\(self.visibleDashboards.count))")
             }
             updateRealtimeSubscriptions()
-            if let client { Task { await refreshInsightsIfNeeded(client, force: true) } }
+            if let client {
+                Task {
+                    await refreshInsightsIfNeeded(client, force: true)
+                    await refreshExtras(client)
+                }
+            }
         }
     }
 
@@ -70,8 +81,8 @@ final class AppModel {
     init() {
         selectedDashboardID = UserDefaults.standard.string(forKey: "selectedDashboardID")
         hiddenDashboardIDs = Set(UserDefaults.standard.stringArray(forKey: "hiddenDashboardIDs") ?? [])
-        // Développement : LUCARNE_PREVIEW_DASHBOARD=<id> ouvre ce dashboard (captures).
-        if let id = ProcessInfo.processInfo.environment["LUCARNE_PREVIEW_DASHBOARD"] { selectedDashboardID = id }
+        // Développement : LUCARNE_PREVIEW_DASHBOARD=<id ou nom> ouvre ce dashboard (captures), sans le retenir.
+        if let id = previewDashboard { selectedDashboardID = id }
         showPowerInMenuBar = UserDefaults.standard.object(forKey: "showPowerInMenuBar") as? Bool ?? true
 
         // Rafraîchit à l'ouverture du panneau (sa fenêtre devient « key »).
@@ -176,7 +187,80 @@ final class AppModel {
         return PowerFormatter.compact(watts: power)
     }
 
+    @ObservationIgnored private let previewDashboard = ProcessInfo.processInfo.environment["LUCARNE_PREVIEW_DASHBOARD"]
     @ObservationIgnored private var dashboardsSignature = ""
+    @ObservationIgnored private var diagnosticDone = false
+
+    /// Développement : LUCARNE_DIAG=1 note dans le journal la structure (sans les textes) des widgets inconnus
+    /// et des routes en lecture seule dont ils dépendent.
+    private func runDiagnostic(_ client: HomeyClient) async {
+        let log = Logger(subsystem: "app.lucarne.mac", category: "diagnostic")
+        var seen = Set<String>()
+        for widget in snapshot.dashboards.flatMap(\.widgets) where widget.kind == .unknown && seen.insert(widget.type).inserted {
+            if let raw = widget.raw { log.notice("widget \(widget.type, privacy: .public) = \(JSONShape.describe(raw), privacy: .public)") }
+        }
+        let routes = [
+            "/api/manager/moods/mood", "/api/manager/logic/variable", "/api/manager/flow/flow", "/api/manager/flow/advancedflow",
+            "/api/manager/energy/price/electricity/dynamic", "/api/manager/energy/price/electricity/type", "/api/manager/energy/currency",
+            "/api/manager/weather/weather", "/api/manager/weather/forecast/hourly",
+            "/api/manager/notifications/notification", "/api/manager/users/user", "/api/manager/images/image",
+            "/api/manager/dashboards/widgetstore",
+        ]
+        for route in routes {
+            do {
+                let value = try await client.getJSON(route)
+                let text = JSONShape.describe(value)
+                // Le journal tronque vers 1 000 caractères : on découpe.
+                var index = text.startIndex
+                var part = 1
+                while index < text.endIndex {
+                    let end = text.index(index, offsetBy: 900, limitedBy: text.endIndex) ?? text.endIndex
+                    log.notice("\(route, privacy: .public) [\(part)] \(String(text[index..<end]), privacy: .public)")
+                    index = end
+                    part += 1
+                }
+            } catch {
+                log.notice("\(route, privacy: .public) → \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        // Appareils utilisés par les widgets inconnus (enceintes, caméras, capteurs…) : leurs capabilities.
+        var deviceIds = Set<String>()
+        for widget in snapshot.dashboards.flatMap(\.widgets) where widget.kind == .unknown {
+            for key in ["speakerId", "lightId", "deviceId"] { if let id = widget.rawData?.objectValue?[key]?.stringValue { deviceIds.insert(id) } }
+            for key in ["lightIds", "deviceIds"] { for id in widget.rawData?.objectValue?[key]?.arrayValue ?? [] { if let id = id.stringValue { deviceIds.insert(id) } } }
+        }
+        for id in deviceIds.sorted() {
+            guard let device = snapshot.devices[id] else { log.notice("appareil \(id, privacy: .public) absent"); continue }
+            let caps = device.capabilitiesObj.keys.sorted().joined(separator: ",")
+            log.notice("appareil \(id.prefix(8), privacy: .public) classe \(device.deviceClass ?? "-", privacy: .public) : \(caps, privacy: .public)")
+        }
+        do {
+            let raw = try await client.getJSON("/api/manager/devices/device")
+            for id in deviceIds.sorted() {
+                guard let device = raw.objectValue?[id]?.objectValue else { continue }
+                for key in ["images", "videos", "ui", "uiIndicator"] where device[key] != nil {
+                    log.notice("appareil \(id.prefix(8), privacy: .public) \(key, privacy: .public) = \(JSONShape.describe(device[key]!), privacy: .public)")
+                }
+            }
+        } catch {}
+        // Formats précis : contrôles de zone et capteurs (identifiants), état de la note (structure seule).
+        for widget in snapshot.dashboards.flatMap(\.widgets) {
+            for key in ["controls", "capabilitiesIds"] {
+                for item in widget.rawData?.objectValue?[key]?.arrayValue ?? [] {
+                    let text = item.stringValue ?? ""
+                    let suffix = text.split(separator: ":", maxSplits: 1).last.map(String.init) ?? ""
+                    log.notice("\(widget.type, privacy: .public).\(key, privacy: .public) : <id>:\(suffix, privacy: .public)")
+                }
+            }
+            if widget.type == "note", let state = try? await client.getJSON("/api/manager/dashboards/widgetstore/\(widget.id)/state") {
+                log.notice("note état = \(JSONShape.describe(state), privacy: .public)")
+            }
+        }
+        if let prices = try? await client.getJSON("/api/manager/energy/price/electricity/dynamic?date=2026-12-17") {
+            log.notice("prix dynamiques = \(JSONShape.describe(prices), privacy: .public)")
+        }
+        log.notice("Diagnostic terminé")
+    }
 
     /// Journal : la liste des dashboards et de leurs widgets, à chaque changement (types inconnus signalés).
     private func logDashboardsIfChanged() {
@@ -198,7 +282,16 @@ final class AppModel {
         let signature = lines.joined(separator: "\n")
         guard signature != dashboardsSignature else { return }
         dashboardsSignature = signature
-        navigationLog.notice("\(self.snapshot.dashboards.count) dashboard(s) :\n\(signature, privacy: .public)")
+        // Une ligne par widget : le journal tronque les messages longs (~1 000 caractères).
+        navigationLog.notice("\(self.snapshot.dashboards.count) dashboard(s)")
+        for (index, dashboard) in snapshot.dashboards.enumerated() {
+            navigationLog.notice("\(index + 1). « \(dashboard.name, privacy: .public) » : \(dashboard.widgets.count) widget(s)")
+            for widget in dashboard.widgets {
+                let fields = widget.rawData?.objectValue?.map { key, value in "\(key):\(Self.jsonKind(value))" }.sorted().joined(separator: " ") ?? ""
+                let known = widget.kind == .unknown ? " (non pris en charge)" : ""
+                navigationLog.notice("   \(widget.type, privacy: .public)\(known, privacy: .public) {\(fields, privacy: .public)}")
+            }
+        }
     }
 
     private static func jsonKind(_ value: JSONValue) -> String {
@@ -244,12 +337,21 @@ final class AppModel {
             )
             lastRefresh = Date()
             phase = .ready
+            if let wanted = previewDashboard, let match = snapshot.dashboards.first(where: { $0.name == wanted }),
+               selectedDashboardID != match.id {
+                selectedDashboardID = match.id
+            }
             logDashboardsIfChanged()
+            if ProcessInfo.processInfo.environment["LUCARNE_DIAG"] == "1", !diagnosticDone {
+                diagnosticDone = true
+                Task { await runDiagnostic(client) }
+            }
             // Widgets web retirés des dashboards : on libère leur page.
             WidgetWebViewCache.shared.keepOnly(instanceIds: Set(snapshot.dashboards.flatMap { $0.widgets.map(\.id) }))
             startRealtimeIfNeeded(client)
             updateRealtimeSubscriptions()
             await refreshInsightsIfNeeded(client)
+            await refreshExtras(client)
         } catch {
             // Une erreur passagère ne doit pas effacer un écran déjà affiché.
             if phase != .ready { phase = .failed(error.localizedDescription) }
@@ -269,6 +371,56 @@ final class AppModel {
         }
     }
 
+    /// Charge ce que demandent les widgets du dashboard affiché. Notifications et prix bougent vite (1 min),
+    /// le reste toutes les 5 minutes ; `force` recharge tout de suite.
+    func refreshExtras(_ client: HomeyClient, force: Set<ExtraKind> = []) async {
+        guard let dashboard = currentDashboard else { return }
+        for kind in dashboard.extraNeeds.sorted(by: { "\($0)" < "\($1)" }) {
+            let maxAge: TimeInterval = (kind == .notifications || kind == .prices || kind == .notes) ? 60 : 300
+            if !force.contains(kind), let fetched = extrasFetchedAt[kind], Date().timeIntervalSince(fetched) < maxAge { continue }
+            extrasFetchedAt[kind] = Date()
+            do {
+                switch kind {
+                case .moods: extras.moods = ExtrasParser.moods(try await client.getJSON("/api/manager/moods/mood"))
+                case .variables: extras.variables = ExtrasParser.variables(try await client.getJSON("/api/manager/logic/variable"))
+                case .flows:
+                    var flows = ExtrasParser.flows(try await client.getJSON("/api/manager/flow/flow"), advanced: false)
+                    let advanced = ExtrasParser.flows(try await client.getJSON("/api/manager/flow/advancedflow"), advanced: true)
+                    flows.merge(advanced) { simple, _ in simple }
+                    extras.flows = flows
+                case .weather: extras.weather = ExtrasParser.weather(try await client.getJSON("/api/manager/weather/weather"))
+                case .notifications:
+                    extras.notifications = ExtrasParser.notifications(try await client.getJSON("/api/manager/notifications/notification"))
+                case .people: extras.people = ExtrasParser.people(try await client.getJSON("/api/manager/users/user"))
+                case .prices:
+                    let formatter = DateFormatter()
+                    formatter.calendar = Calendar(identifier: .gregorian)
+                    formatter.locale = Locale(identifier: "en_US_POSIX")
+                    formatter.dateFormat = "yyyy-MM-dd"
+                    let day = formatter.string(from: Date())
+                    extras.prices = ExtrasParser.prices(try await client.getJSON("/api/manager/energy/price/electricity/dynamic?date=\(day)"))
+                case .notes:
+                    for widget in dashboard.widgets where widget.kind == .note {
+                        let state = try await client.getJSON("/api/manager/dashboards/widgetstore/\(widget.id)/state")
+                        extras.notes[widget.id] = ExtrasParser.note(state) ?? ""
+                    }
+                }
+            } catch {
+                widgetLog.error("Chargement \(String(describing: kind), privacy: .public) : \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
+    /// Image de la Homey (pochette d'album…), gardée en mémoire tant que sa version ne change pas.
+    func image(path: String, version: Double) async -> NSImage? {
+        if let cached = images[path], cached.version == version { return cached.image }
+        guard let client, let data = try? await client.data(path: path), let image = NSImage(data: data) else {
+            return images[path]?.image
+        }
+        images[path] = (version, image)
+        return image
+    }
+
     private func optional<T: Sendable>(_ body: @Sendable () async throws -> T) async -> T? {
         try? await body()
     }
@@ -279,6 +431,42 @@ final class AppModel {
     func toggle(_ device: Device, capability: Capability) {
         let newValue = JSONValue.bool(!(capability.value?.boolValue ?? false))
         send(device.id, capability.id, newValue)
+    }
+
+    /// Change une capability (volume, variateur, lecture…), avec mise à jour immédiate de l'interface.
+    func set(_ device: Device, _ capabilityId: String, _ value: JSONValue) {
+        send(device.id, capabilityId, value)
+    }
+
+    /// Lance un flow (ou un advanced flow). Renvoie false en cas d'échec (message dans actionError).
+    func trigger(_ flow: FlowItem) async -> Bool {
+        await perform { try await $0.triggerFlow(id: flow.id, advanced: flow.advanced) }
+    }
+
+    /// Active une ambiance.
+    func activate(_ mood: Mood) async -> Bool {
+        await perform { try await $0.setMood(id: mood.id) }
+    }
+
+    /// Change une variable Logique (affichage immédiat, rechargée en cas d'échec).
+    func setVariable(_ variable: LogicVariable, to value: JSONValue) {
+        extras.variables[variable.id]?.value = value
+        Task {
+            let ok = await perform { try await $0.setVariable(id: variable.id, value: value) }
+            if !ok, let client { await refreshExtras(client, force: [.variables]) }
+        }
+    }
+
+    private func perform(_ action: @escaping (HomeyClient) async throws -> Void) async -> Bool {
+        guard let client else { return false }
+        do {
+            try await action(client)
+            actionError = nil
+            return true
+        } catch {
+            actionError = error.localizedDescription
+            return false
+        }
     }
 
     /// Allume tout si tout est éteint, sinon éteint tout (comme le widget « lumières » du mobile).

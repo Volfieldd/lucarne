@@ -313,3 +313,84 @@ struct DevicesZoneTests {
         #expect(uris.contains("homey:device:c") && !uris.contains("homey:device:d"))
     }
 }
+
+@Suite("Widgets du dashboard complet")
+struct AllWidgetsTests {
+    private func json(_ text: String) throws -> JSONValue {
+        try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))
+    }
+
+    private func widget(_ type: String, _ data: String) throws -> DashboardWidget {
+        let text = #"{"id": "w", "type": ""# + type + #"", "data": "# + data + "}"
+        return try JSONDecoder().decode(DashboardWidget.self, from: Data(text.utf8))
+    }
+
+    @Test func everyObservedTypeIsKnown() throws {
+        let types = ["devices_favorites", "devices_custom", "flows_favorites", "flows_custom", "moods_favorites", "moods_zone",
+                     "moods_custom", "device_speaker_large", "device_speaker_small", "light_device", "light_group",
+                     "logic_variables", "energy_dynamic_prices", "device_camera_live", "batteries_devices", "weather",
+                     "weather_forecast", "sensors_selection", "users_avatars", "notifications_timeline_small",
+                     "notifications_timeline_large", "web_frame", "note", "zone_controls", "dashboards_shortcuts"]
+        for type in types { #expect(try widget(type, "{}").kind != .unknown, "\(type)") }
+        #expect(try widget("light_device", #"{"lightId": "l1"}"#).string("lightId") == "l1")
+        #expect(try widget("light_group", #"{"lightIds": ["a", "b"]}"#).strings("lightIds") == ["a", "b"])
+    }
+
+    @Test func parsesMoodsVariablesAndFlows() throws {
+        let moods = ExtrasParser.moods(try json(#"{"m1": {"id": "m1", "name": "Concentration", "preset": "focus", "zone": "z"}}"#))
+        #expect(moods["m1"]?.name == "Concentration" && moods["m1"]?.zone == "z")
+        let variables = ExtrasParser.variables(try json(#"{"v": {"id": "v", "name": "Vacances", "type": "boolean", "value": true}}"#))
+        #expect(variables["v"]?.value == .bool(true))
+        let flows = ExtrasParser.flows(try json(#"{"f": {"id": "f", "name": "Bonne nuit", "enabled": true, "triggerable": true}}"#), advanced: true)
+        #expect(flows["f"]?.advanced == true && flows["f"]?.triggerable == true)
+    }
+
+    @Test func parsesWeatherAndPrices() throws {
+        let weather = try #require(ExtrasParser.weather(try json(#"""
+            {"city": "Avrillé", "state": "Couvert", "temperature": 9, "temperatureUnits": "°C", "iconId": "clouds_heavy_night",
+             "temperatureMin": 6.4, "temperatureMax": 9.2,
+             "forecast": [{"iconId": "clouds_heavy_day", "temperature": 9.08, "temperatureMax": 11, "temperatureMin": 5.7, "time": 1797505200}]}
+            """#)))
+        #expect(weather.city == "Avrillé" && weather.daily.count == 1)
+        #expect(weather.daily[0].time == Date(timeIntervalSince1970: 1797505200))
+        let prices = try #require(ExtrasParser.prices(try json(#"""
+            {"priceUnit": "EUR", "measureUnit": "kWh", "lowestPriceWithUserCosts": 0.11, "highestPriceWithUserCosts": 0.22,
+             "pricesPerInterval": [{"periodStart": "2026-12-16T23:15:00.000Z", "periodEnd": "2026-12-16T23:30:00.000Z", "value": 0.2},
+                                   {"periodStart": "2026-12-16T23:00:00.000Z", "periodEnd": "2026-12-16T23:15:00.000Z", "value": 0.12}]}
+            """#)))
+        #expect(prices.intervals.map(\.value) == [0.12, 0.2])
+        #expect(prices.current(at: HomeyDate.parse("2026-12-16T23:20:00Z")!)?.value == 0.2)
+    }
+
+    @Test func notificationsNewestFirstAndNoteText() throws {
+        let items = ExtrasParser.notifications(try json(#"""
+            {"a": {"id": "a", "dateCreated": "2026-12-04T15:33:23.481Z", "excerpt": "ancien", "ownerName": "Présence"},
+             "b": {"id": "b", "dateCreated": "2026-12-05T08:00:00.000Z", "excerpt": "récent"}}
+            """#))
+        #expect(items.map(\.id) == ["b", "a"])
+        #expect(ExtrasParser.note(try json(#"{"text": "Courses"}"#)) == "Courses")
+        #expect(ExtrasParser.note(try json("{}")) == nil)
+    }
+
+    @Test func zoneControlsAndSensors() throws {
+        func device(_ id: String, cls: String, caps: String) throws -> Device {
+            let text = #"{"id": ""# + id + #"", "name": ""# + id + #"", "zone": "z", "class": ""# + cls + #"", "capabilitiesObj": {"# + caps + "}}"
+            return try JSONDecoder().decode(Device.self, from: Data(text.utf8))
+        }
+        let snapshot = HomeySnapshot(devices: [
+            "l1": try device("l1", cls: "light", caps: #""onoff": {"id": "onoff", "type": "boolean", "value": true, "setable": true}"#),
+            "l2": try device("l2", cls: "light", caps: #""onoff": {"id": "onoff", "type": "boolean", "value": false, "setable": true}"#),
+            "t": try device("t", cls: "sensor", caps: #""measure_temperature": {"id": "measure_temperature", "type": "number", "value": 21}, "measure_luminance": {"id": "measure_luminance", "type": "number", "value": 120}, "measure_battery": {"id": "measure_battery", "type": "number", "value": 15}"#),
+        ])
+        let controls = try widget("zone_controls", #"{"controls": ["z:lights", "z:climate", "z:batteries"]}"#)
+        let summaries = snapshot.zoneControls(for: controls).map { snapshot.summary(of: $0) }
+        #expect(summaries[0].active == 1 && summaries[0].devices.count == 2)
+        #expect(summaries[1].value == 21)
+        #expect(summaries[2].active == 1)
+        let sensors = try widget("sensors_selection", #"{"capabilitiesIds": ["t:measure_luminance", "absent:measure_luminance"]}"#)
+        #expect(snapshot.sensorReadings(for: sensors).map(\.capability.id) == ["measure_luminance"])
+        let dashboard = try JSONDecoder().decode(Dashboard.self, from: Data(#"{"id": "d", "name": "D", "columns": [{"id": "c", "widgets": [{"id": "w", "type": "zone_controls", "data": {"controls": ["z:lights"]}}, {"id": "n", "type": "note", "data": {}}, {"id": "m", "type": "weather", "data": {}}]}]}"#.utf8))
+        #expect(snapshot.realtimeURIs(for: dashboard).contains("homey:device:l1"))
+        #expect(dashboard.extraNeeds == [.notes, .weather])
+    }
+}

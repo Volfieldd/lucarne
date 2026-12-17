@@ -88,6 +88,21 @@ public struct HomeyClient: Sendable {
         _ = try await send("POST", "/api/manager/flow/\(manager)/\(escape(id))/trigger", body: [:])
     }
 
+    /// Active une ambiance (mood).
+    public func setMood(id: String) async throws {
+        _ = try await send("POST", "/api/manager/moods/mood/\(escape(id))/set", body: [:])
+    }
+
+    /// Change la valeur d'une variable Logique.
+    public func setVariable(id: String, value: JSONValue) async throws {
+        _ = try await send("PUT", "/api/manager/logic/variable/\(escape(id))", body: ["value": value])
+    }
+
+    /// Octets d'une ressource de la Homey (image d'appareil : « /api/image/<id> »), avec la clé.
+    public func data(path: String) async throws -> Data {
+        try await send("GET", path, body: nil)
+    }
+
     /// Identifiant de la Homey (en-tête X-Homey-ID de /api/manager/system/ping, sans authentification).
     public func homeyId() async -> String? {
         guard let url = URL(string: baseURL.absoluteString + "/api/manager/system/ping") else { return nil }
@@ -142,6 +157,9 @@ public struct HomeyClient: Sendable {
         )
         return InsightPoint.parse(value)
     }
+
+    /// Lecture brute d'une route (GET), pour les widgets et le diagnostic.
+    public func getJSON(_ path: String) async throws -> JSONValue { try await get(path) }
 
     // MARK: Transport
 

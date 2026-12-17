@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Compile Lucarne en release et l'emballe dans build/Lucarne.app (signature ad hoc, usage local).
+# Compile Lucarne en release et l'emballe dans build/Lucarne.app.
+# Signature : LUCARNE_SIGN_IDENTITY si défini, sinon le premier certificat « Developer ID Application » ou
+# « Apple Development » du trousseau, sinon ad hoc. Avec un vrai certificat, la signature reste la même d'une
+# compilation à l'autre : macOS ne redemande plus l'accès à la clé API rangée dans le Trousseau.
 # Usage : ./scripts/build-app.sh [--open]
 set -euo pipefail
 
@@ -46,7 +49,19 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-codesign --force --sign - "$APP"
+IDENTITY="${LUCARNE_SIGN_IDENTITY:-}"
+if [[ -z "$IDENTITY" ]]; then
+  IDENTITIES="$(security find-identity -v -p codesigning 2>/dev/null || true)"
+  IDENTITY="$(grep -o '"Developer ID Application: [^"]*"' <<<"$IDENTITIES" | head -1 | tr -d '"' || true)"
+  [[ -z "$IDENTITY" ]] && IDENTITY="$(grep -o '"Apple Development: [^"]*"' <<<"$IDENTITIES" | head -1 | tr -d '"' || true)"
+fi
+if [[ -n "$IDENTITY" ]]; then
+  codesign --force --options runtime --sign "$IDENTITY" "$APP"
+  echo "Signée : $IDENTITY"
+else
+  codesign --force --sign - "$APP"
+  echo "Signée ad hoc (aucun certificat trouvé) : le Trousseau redemandera l'accès après chaque compilation."
+fi
 echo "App : $APP"
 
 if [[ "${1:-}" == "--open" ]]; then

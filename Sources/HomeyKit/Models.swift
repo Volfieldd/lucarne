@@ -44,6 +44,8 @@ public struct DashboardWidget: Decodable, Sendable, Identifiable, Hashable {
     public let data: WidgetData
     /// `data` brut, pour diagnostiquer les types de widgets encore inconnus.
     public let rawData: JSONValue?
+    /// Le widget brut (diagnostic des types inconnus).
+    public let raw: JSONValue?
 
     enum CodingKeys: String, CodingKey { case id, type, title, titleHidden, data }
 
@@ -55,12 +57,13 @@ public struct DashboardWidget: Decodable, Sendable, Identifiable, Hashable {
         titleHidden = try c.decodeIfPresent(Bool.self, forKey: .titleHidden) ?? false
         data = (try? c.decodeIfPresent(WidgetData.self, forKey: .data)) ?? WidgetData()
         rawData = try? c.decodeIfPresent(JSONValue.self, forKey: .data)
+        raw = try? JSONValue(from: decoder)
     }
 
     public var kind: WidgetKind { WidgetKind(rawValue: type) ?? .unknown }
 }
 
-/// Types de widgets natifs observés sur une vraie Homey (décembre 2026).
+/// Types de widgets natifs de Homey, relevés sur un dashboard qui les contient tous (Homey 13, décembre 2026).
 public enum WidgetKind: String, Sendable, CaseIterable {
     case thermostat
     case lightZones = "light_zones"
@@ -69,6 +72,31 @@ public enum WidgetKind: String, Sendable, CaseIterable {
     case insightsChartLine = "insights_chart_line"
     case batteriesDeviceLow = "batteries_device_low"
     case appWebview = "app_webview"
+    case devicesFavorites = "devices_favorites"
+    case devicesCustom = "devices_custom"
+    case flowsFavorites = "flows_favorites"
+    case flowsCustom = "flows_custom"
+    case moodsFavorites = "moods_favorites"
+    case moodsZone = "moods_zone"
+    case moodsCustom = "moods_custom"
+    case speakerLarge = "device_speaker_large"
+    case speakerSmall = "device_speaker_small"
+    case lightDevice = "light_device"
+    case lightGroup = "light_group"
+    case logicVariables = "logic_variables"
+    case energyDynamicPrices = "energy_dynamic_prices"
+    case cameraLive = "device_camera_live"
+    case batteriesDevices = "batteries_devices"
+    case weather
+    case weatherForecast = "weather_forecast"
+    case sensorsSelection = "sensors_selection"
+    case usersAvatars = "users_avatars"
+    case notificationsSmall = "notifications_timeline_small"
+    case notificationsLarge = "notifications_timeline_large"
+    case webFrame = "web_frame"
+    case note
+    case zoneControls = "zone_controls"
+    case dashboardsShortcuts = "dashboards_shortcuts"
     case unknown
 }
 
@@ -99,9 +127,11 @@ public struct Device: Decodable, Sendable, Identifiable, Hashable {
     public let uiIndicator: String?
     public private(set) var capabilitiesObj: [String: Capability]
     public let iconObj: IconRef?
+    /// Images de l'appareil (pochette d'album d'une enceinte…).
+    public let images: [DeviceImage]
 
     enum CodingKeys: String, CodingKey {
-        case id, name, zone, virtualClass, available, ui, uiIndicator, capabilitiesObj, iconObj
+        case id, name, zone, virtualClass, available, ui, uiIndicator, capabilitiesObj, iconObj, images
         case deviceClass = "class"
     }
 
@@ -117,6 +147,7 @@ public struct Device: Decodable, Sendable, Identifiable, Hashable {
         uiIndicator = try c.decodeIfPresent(String.self, forKey: .uiIndicator)
         capabilitiesObj = (try? c.decodeIfPresent([String: Capability].self, forKey: .capabilitiesObj)) ?? [:]
         iconObj = try? c.decodeIfPresent(IconRef.self, forKey: .iconObj)
+        images = (try? c.decodeIfPresent([DeviceImage].self, forKey: .images)) ?? []
     }
 
     /// Classe affichée (une prise peut être déclarée « light » via virtualClass).
@@ -139,6 +170,16 @@ public struct Device: Decodable, Sendable, Identifiable, Hashable {
 
 public struct DeviceUI: Decodable, Sendable, Hashable {
     public let quickAction: String?
+}
+
+public struct DeviceImage: Decodable, Sendable, Hashable {
+    public let id: String
+    public let imageObj: ImageRef?
+
+    public struct ImageRef: Decodable, Sendable, Hashable {
+        public let url: String?
+        public let lastUpdated: Double?
+    }
 }
 
 public struct IconRef: Decodable, Sendable, Hashable {

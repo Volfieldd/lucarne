@@ -4,7 +4,7 @@ extension WidgetKind {
     /// Widgets qui tiennent en demi-largeur (deux par ligne).
     public var isCompact: Bool {
         switch self {
-        case .thermostat, .energyUsage, .insightsChartLine: true
+        case .thermostat, .energyUsage, .insightsChartLine, .weather, .lightDevice, .speakerSmall, .note: true
         default: false
         }
     }

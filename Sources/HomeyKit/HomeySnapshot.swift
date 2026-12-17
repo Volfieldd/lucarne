@@ -121,21 +121,10 @@ public struct HomeySnapshot: Sendable {
         var deviceIds: Set<String> = []
         var appIds: Set<String> = []
         for widget in dashboard?.widgets ?? [] {
-            switch widget.kind {
-            case .thermostat, .energyUsage:
-                if let id = widget.data.deviceId { deviceIds.insert(id) }
-            case .insightsChartLine:
-                if let found = capability(forLogId: widget.data.logId) { deviceIds.insert(found.device.id) }
-            case .lightZones:
-                if let zone = widget.data.zoneId {
-                    deviceIds.formUnion(lights(inZone: zone, includeSubzones: widget.data.subzones ?? false).map(\.id))
-                }
-            case .devicesZone:
-                deviceIds.formUnion(devices(for: widget).map(\.id))
-            case .appWebview:
+            if widget.kind == .appWebview {
                 if let ref = AppWidgetRef(widget.data.appWidgetId) { appIds.insert(ref.appId) }
-            case .batteriesDeviceLow, .unknown:
-                break
+            } else {
+                deviceIds.formUnion(self.deviceIds(for: widget))
             }
         }
         if dashboard?.widgets.isEmpty ?? true {
