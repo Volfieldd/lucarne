@@ -74,9 +74,18 @@ final class CameraSession {
     static func session(widgetId: String, videoId: String, dataChannel: Bool) -> CameraSession {
         if let existing = sessions[widgetId], existing.videoId == videoId { return existing }
         let session = CameraSession(videoId: videoId, dataChannel: dataChannel)
-        sessions[widgetId]?.stop()
+        sessions[widgetId]?.dispose()
         sessions[widgetId] = session
         return session
+    }
+
+    /// Libère les sessions des cartes disparues (widget supprimé, caméra retirée), ou toutes (`nil`, déconnexion) :
+    /// sinon chacune garderait sa page, sa dernière image et sa connexion préparée, renouvelée toutes les 9 minutes.
+    static func keepOnly(widgetIds: Set<String>?) {
+        for (id, session) in sessions where !(widgetIds?.contains(id) ?? false) {
+            session.dispose()
+            sessions[id] = nil
+        }
     }
 
     /// Crée à l'avance les sessions des caméras des dashboards : page chargée et offre prête avant le premier clic.
@@ -84,13 +93,16 @@ final class CameraSession {
     /// (si elle est dans une autre colonne, le filet de `panelWillOpen` l'arrête, une fois).
     static func prewarm(_ snapshot: HomeySnapshot, currentDashboard: Dashboard?) {
         let current = Set(currentDashboard?.widgets.map(\.id) ?? [])
+        var cameras: Set<String> = []
         for widget in snapshot.dashboards.flatMap(\.widgets) where widget.kind == .cameraLive {
             guard let video = snapshot.device(widget.data.deviceId)?.video(widget.string("deviceVideoId")),
                   let videoId = video.streamVideoId else { continue }
+            cameras.insert(widget.id)
             let isNew = sessions[widget.id]?.videoId != videoId
             let session = session(widgetId: widget.id, videoId: videoId, dataChannel: video.wantsDataChannel)
             if isNew, current.contains(widget.id), widget.bool("autoplay") == true { session.resumeOnOpen = true }
         }
+        keepOnly(widgetIds: cameras)
     }
 
     /// Clic sur l'icône de la barre des menus, ou raccourci : relance tout de suite les caméras qui étaient
@@ -169,6 +181,20 @@ final class CameraSession {
             resumeOnOpen = autoplay && host.isWindowHidden
             stop()
         }
+    }
+
+    /// Session abandonnée : flux coupé, minuteries annulées, page vidée (ferme aussi la connexion préparée).
+    private func dispose() {
+        stop()
+        resumeOnOpen = false
+        generation += 1
+        tasks.forEach { $0.cancel() }
+        tasks = []
+        pageReady = false
+        webView.removeFromSuperview()
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "camera")
+        webView.loadHTMLString("", baseURL: nil)
+        videoLog.debug("Caméra \(self.videoId.prefix(8), privacy: .public) : session libérée")
     }
 
     private func reset(prepareNext: Bool) {
@@ -520,6 +546,9 @@ struct CameraVideoView: NSViewRepresentable {
         session.webView.autoresizingMask = [.width, .height]
         host.addSubview(session.webView)
         session.host = host
+        // Nouvelle session sur une carte déjà à l'écran (widget passé à une autre caméra) : la vue ne signalera
+        // pas de changement de visibilité, on transmet donc l'état actuel.
+        if host.isShown { session.visibilityChanged(true, host: host, autoplay: autoplay) }
     }
 }
 
@@ -573,9 +602,33 @@ final class CameraHostView: NSView {
         report()
     }
 
+    private var pendingHide: Task<Void, Never>?
+
     /// `force` impose l'état (fermeture de fenêtre) au lieu de le lire.
+    /// Une carte qui sort de la zone visible, fenêtre ouverte, n'est signalée qu'une fois la sortie confirmée :
+    /// pendant un rafraîchissement, la mise en page la fait passer un instant hors de vue.
     func report(force: Bool? = nil) {
-        let visible = force ?? (window != nil && !isWindowHidden && visibleFraction >= Self.minimumVisibleFraction)
+        let visible = force ?? measuredVisible
+        if force == nil, !visible, lastVisible == true, window != nil, !isWindowHidden {
+            guard pendingHide == nil else { return }
+            pendingHide = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(400))
+                guard let self, !Task.isCancelled else { return }
+                self.pendingHide = nil
+                self.apply(self.measuredVisible)
+            }
+            return
+        }
+        pendingHide?.cancel()
+        pendingHide = nil
+        apply(visible)
+    }
+
+    private var measuredVisible: Bool {
+        window != nil && !isWindowHidden && visibleFraction >= Self.minimumVisibleFraction
+    }
+
+    private func apply(_ visible: Bool) {
         guard visible != lastVisible else { return }
         videoLog.debug("visibilité \(visible) (fenêtre \(self.window != nil), cachée \(self.isWindowHidden), part visible \(Double(self.visibleFraction)))")
         lastVisible = visible

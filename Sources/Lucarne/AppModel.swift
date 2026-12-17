@@ -172,6 +172,7 @@ final class AppModel {
         homeyURL = nil
         snapshot = HomeySnapshot()
         WidgetWebViewCache.shared.keepOnly(instanceIds: nil)
+        CameraSession.keepOnly(widgetIds: nil)
         phase = .needsSetup
     }
 
@@ -179,6 +180,7 @@ final class AppModel {
         self.client = client ?? HomeyClient(baseURL: url, token: token)
         homeyURL = url
         WidgetWebViewCache.shared.keepOnly(instanceIds: nil)
+        CameraSession.keepOnly(widgetIds: nil)
         usesEnvironmentCredentials = fromEnvironment
         phase = .loading
         stopRealtime()
