@@ -1,0 +1,5 @@
+# GitHub Pages ne sert que les pages destinées au public.
+exclude:
+  - cadrage.md
+  - publication.md
+  - etude-webrtc.md
