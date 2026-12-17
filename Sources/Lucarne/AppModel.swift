@@ -64,7 +64,7 @@ final class AppModel {
         }
     }
 
-    /// Raccourci global ⌃⌥H pour ouvrir le panneau.
+    /// Raccourci global Contrôle + Option + H pour ouvrir le panneau.
     var hotKeyEnabled: Bool {
         didSet {
             UserDefaults.standard.set(hotKeyEnabled, forKey: "hotKeyEnabled")

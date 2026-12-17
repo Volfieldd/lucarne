@@ -27,12 +27,12 @@ enum LaunchAtLogin {
 
 // MARK: - Raccourci global
 
-/// Raccourci clavier global (⌃⌥H) qui ouvre ou ferme le panneau, depuis n'importe quelle app.
+/// Raccourci clavier global (Contrôle + Option + H) qui ouvre ou ferme le panneau, depuis n'importe quelle app.
 /// RegisterEventHotKey (Carbon) ne demande aucune autorisation d'accessibilité.
 @MainActor
 final class GlobalHotKey {
     static let shared = GlobalHotKey()
-    static let label = "⌃⌥H"
+    static let label = "Contrôle + Option + H"
 
     private var hotKey: EventHotKeyRef?
     private var handler: EventHandlerRef?
@@ -46,6 +46,7 @@ final class GlobalHotKey {
         if handler == nil {
             var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
             InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
+                systemLog.info("Raccourci pressé")
                 Task { @MainActor in PanelToggle.toggle() }
                 return noErr
             }, 1, &spec, nil, &handler)
@@ -53,7 +54,9 @@ final class GlobalHotKey {
         let id = EventHotKeyID(signature: OSType(0x4C55_434E), id: 1) // « LUCN »
         let status = RegisterEventHotKey(UInt32(kVK_ANSI_H), UInt32(controlKey | optionKey), id,
                                          GetApplicationEventTarget(), 0, &hotKey)
-        if status != noErr {
+        if status == noErr {
+            systemLog.info("Raccourci \(Self.label, privacy: .public) enregistré")
+        } else {
             hotKey = nil
             systemLog.error("Raccourci \(Self.label, privacy: .public) indisponible (déjà pris ?) : \(status)")
         }
