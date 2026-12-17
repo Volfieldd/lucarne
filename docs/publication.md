@@ -10,24 +10,19 @@ Deux chemins possibles.
 
 La clé API locale marche partout où l'adresse de la Homey est joignable. Un VPN comme Tailscale ou ZeroTier (recommandé par le support Homey), une redirection de port ou un reverse proxy suffit : Lucarne garde la même adresse et la même clé. C'est le plus simple, et il n'y a rien à déclarer chez Athom.
 
-### b) Par le cloud Athom : déclarer une app
+### b) Par le cloud Athom : impossible pour Lucarne
 
-Lucarne se connecterait alors avec ton compte Homey (OAuth), puis passerait par le relais d'Athom.
+Vérifié le 17 décembre 2026 dans le code du portail https://tools.developer.homey.app : le formulaire de création d'un client OAuth propose exactement 17 autorisations.
 
-**Ce que tu fais (5 minutes) :**
+| Proposées | Absentes |
+|---|---|
+| zones (lecture) ; appareils (lecture, contrôle) ; flows (lecture, démarrage) ; ambiances (lecture, activation) ; Logique (lecture, écriture) ; utilisateurs, présence, notifications, Insights, énergie, apps (lecture) | **dashboards** (`homey.dashboard.readonly`) ; météo (`homey.geolocation.readonly`) |
 
-1. Ouvre https://tools.developer.homey.app et connecte-toi avec ton compte Homey.
-2. Va dans *Web API* › *API Clients* et crée un nouveau client.
-3. Nom : `Lucarne`. Adresse de retour (*Redirect URL*) : `lucarne://oauth`. Si le portail refuse ce format, essaie `http://127.0.0.1:8765/oauth`.
-4. Coche les autorisations (*scopes*) : appareils (lecture et contrôle), dashboards (lecture), flows (démarrage), ambiances, Logique, zones, apps (lecture), utilisateurs (lecture), énergie (lecture), météo.
-5. Enregistre. Envoie-moi le **Client ID**. Garde le **Client Secret** pour toi : ne le colle pas dans la conversation, on le rangera dans un fichier local hors de l'historique git.
-6. Si l'autorisation « dashboards » n'apparaît pas dans la liste, dis-le moi : c'est le point bloquant.
+Or le paquet officiel `homey-api` exige `homey.dashboard.readonly` pour lire la liste des dashboards, les widgets d'apps et le contenu des notes. Un administrateur d'Athom a écrit sur le forum le 15 décembre 2025 que les clients OAuth ne peuvent pas avoir certaines autorisations « pour des raisons de sécurité ». Aucune annonce depuis.
 
-**Ce qu'on sait :**
-- Gratuit et sans validation par Athom jusqu'à 100 utilisateurs. Au-delà, demande d'augmentation (« Request Limit Increase »).
-- Risque : un développeur a signalé fin 2025 que les autorisations « dashboards » n'apparaissaient pas pour les clients OAuth, et Athom réserve certaines autorisations élevées (flows, zones, réglages des appareils). Sans lecture des dashboards, ce chemin ne sert à rien pour Lucarne. *Non vérifié.*
-- Fonctionnement : connexion Athom (jeton valable 1 h, renouvelable), puis jeton de délégation pour ta Homey, puis session sur sa page distante (`remoteUrl`, indiquée par Athom). Le temps réel passe aussi par ce relais. Les pages des widgets d'apps par le relais : *non vérifié*.
-- Pour une app publiée, le secret ne doit pas être livré dans l'app : il faudrait un petit serveur qui fait l'échange de jetons.
+Conclusion : un client Athom ne peut pas lire tes dashboards, donc Lucarne ne peut pas fonctionner par le cloud. À revoir seulement si Athom ajoute l'autorisation « dashboards ».
+
+Rappels pour plus tard : gratuit jusqu'à 100 utilisateurs ; jeton d'accès d'une heure ; accès distant par `remoteUrl` (relais Athom) et jeton de délégation ; pour une app publiée, le secret ne doit pas être livré dans l'app.
 
 ## 2. Publier sur le Mac App Store
 
