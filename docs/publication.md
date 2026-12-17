@@ -26,20 +26,33 @@ Rappels pour plus tard : gratuit jusqu'à 100 utilisateurs ; jeton d'accès d'un
 
 ## 2. Publier sur le Mac App Store
 
-**Ce qu'il faut ajouter à Lucarne :**
-- Un projet Xcode avec une cible « App macOS » qui utilise le paquet Swift actuel : un exécutable SwiftPM seul ne peut pas être envoyé à App Store Connect. Ensuite `xcodebuild archive`, puis envoi avec Xcode ou Transporter.
-- La sandbox : autorisations `app-sandbox` et `network.client`. Le Trousseau, Bonjour, le réseau local et WKWebView sont couverts. `NSLocalNetworkUsageDescription`, `NSBonjourServices` et `NSAllowsLocalNetworking` sont déjà dans l'app.
-- Un fichier de confidentialité (`PrivacyInfo.xcprivacy`) et une page de politique de confidentialité.
-- Un mode démo pour la revue d'Apple, qui n'a pas de Homey : par exemple le faux serveur intégré à l'app, plus une vidéo.
+### Déjà en place (17 décembre 2026)
 
-**Points de vigilance à la revue :**
-- Le nom : « Homey » est une marque d'Athom. Garder « Lucarne », écrire « pour Homey » seulement dans la description, pas de logo Homey.
-- Les widgets d'apps affichés en page web viennent de la Homey de l'utilisateur : à expliquer dans les notes à la revue (règle sur le code téléchargé). L'essentiel de l'app est natif, ce qui joue en notre faveur.
+- **Projet Xcode** `Lucarne.xcodeproj`, schéma « Lucarne App Store ». La cible app compile `Sources/Lucarne` et utilise HomeyKit par le paquet Swift local. Le paquet et `scripts/build-app.sh` restent le chemin de développement.
+- **Sandbox** (`App/Lucarne.entitlements`) : `app-sandbox` et `network.client`, rien d'autre. Vérifié : l'app tourne sandboxée, se connecte en HTTP à une adresse IP et charge les dashboards, sans refus du système.
+- **Info.plist** (`App/Info.plist`) : catégorie Utilitaires, pas d'icône dans le Dock, chiffrement standard seulement (`ITSAppUsesNonExemptEncryption` à NO), textes réseau local et Bonjour.
+- **Fichier de confidentialité** (`App/PrivacyInfo.xcprivacy`) : aucun pistage, aucune donnée collectée ; UserDefaults pour les réglages de l'app (raison CA92.1).
+- **Icône** : une lucarne éclairée sur un toit, la nuit (`scripts/make-icon.swift` la redessine).
+- **Mode démo** : « Essayer sans Homey » sur l'écran de connexion. Une maison fictive avec deux dashboards et presque tous les types de widgets ; les boutons marchent, rien n'est piloté. C'est ce que le testeur d'Apple utilisera.
+- Signature : équipe KJ6YPU7455, signature automatique, identifiant `app.lucarne.mac`.
 
-**Ce que tu fais :**
-- Dans App Store Connect : créer l'app (identifiant `app.lucarne.mac`), la fiche, les captures, le prix.
-- Accepter les contrats et les éventuels formulaires fiscaux du programme développeur.
-- Me dire si tu veux d'abord une diffusion hors App Store (signature Developer ID et notarisation : plus rapide, sans revue).
+### Encore à vérifier sur ton Mac
+
+L'app sandboxée a ses propres réglages : il faut se reconnecter une fois. macOS peut demander l'accès au réseau local (accepter) et l'accès à la clé déjà rangée dans le Trousseau.
+- connexion à ta vraie Homey et enregistrement de la clé ;
+- découverte automatique de la Homey (Bonjour) ;
+- ouverture à l'ouverture de session et raccourci ⌃⌥H.
+
+### Ce que tu fais pour publier
+
+1. Dans Xcode : *Settings › Accounts*, vérifier que ton compte développeur est connecté.
+2. Dans App Store Connect : *Apps › +* ; plateforme macOS, nom « Lucarne », identifiant `app.lucarne.mac` (à enregistrer d'abord dans *Certificates, Identifiers & Profiles* si on te le demande), langue principale français.
+3. Ouvrir `Lucarne.xcodeproj`, choisir le schéma « Lucarne App Store », puis *Product › Archive*. Dans l'Organizer : *Distribute App › App Store Connect*. Xcode crée lui-même le certificat de distribution.
+4. Remplir la fiche : description (« pour Homey » seulement dans le texte, pas dans le nom), captures (le mode démo convient), adresse de la politique de confidentialité, prix.
+5. Notes pour la revue : « Lucarne a besoin d'une Homey (box domotique d'Athom). Pour tester sans Homey : écran de connexion › Essayer sans Homey. Les widgets d'apps tierces sont des pages servies par la Homey de l'utilisateur, affichées telles quelles. »
+6. Accepter les contrats du programme développeur dans App Store Connect si ce n'est pas déjà fait.
+
+**Reste à écrire :** la page de politique de confidentialité (rien n'est collecté, tout reste entre le Mac et la Homey). Elle peut être une simple page publique, par exemple une page GitHub.
 
 ## Sources
 

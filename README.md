@@ -51,6 +51,14 @@ Les tests tournent sur des données fictives (`Tests/HomeyKitTests/Fixtures`). S
 | `Sources/Lucarne` | App SwiftUI : `MenuBarExtra`, cartes, hôte des widgets d'apps (`WidgetWebView`), connexion, réglages |
 | `scripts/` | Sonde de l'API, faux serveur Homey, fabrication du `.app` |
 
+## Mac App Store
+
+`Lucarne.xcodeproj` (schéma « Lucarne App Store ») construit l'app sandboxée pour l'App Store, à partir des mêmes sources. Détails et étapes de publication : [docs/publication.md](docs/publication.md).
+
+## Mode démo
+
+« Essayer sans Homey », sur l'écran de connexion, ouvre une maison fictive (`Sources/HomeyKit/DemoHomey.swift`) : deux dashboards, des actions qui modifient l'état en mémoire. En développement : `open --env LUCARNE_DEMO=1 build/Lucarne.app` (sans toucher aux réglages enregistrés).
+
 ## Démarrage et raccourci
 
 Dans les réglages : ouverture à l'ouverture de session (SMAppService) et raccourci global ⌃⌥H qui ouvre ou ferme le panneau depuis n'importe quelle app (RegisterEventHotKey, sans autorisation d'accessibilité).

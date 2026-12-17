@@ -5,3 +5,7 @@ build/
 .swiftpm/
 __pycache__/
 *.pyc
+
+# Xcode
+xcuserdata/
+*.xcuserstate

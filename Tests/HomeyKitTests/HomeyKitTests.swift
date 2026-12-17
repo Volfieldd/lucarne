@@ -394,3 +394,22 @@ struct AllWidgetsTests {
         #expect(dashboard.extraNeeds == [.notes, .weather])
     }
 }
+
+@Suite("Maison de démonstration")
+struct DemoHomeyTests {
+    @Test func servesDashboardsAndKeepsActions() async throws {
+        DemoHomey.reset()
+        let client = DemoHomey.client()
+        let dashboards = try await client.dashboards()
+        #expect(dashboards.count == 2)
+        #expect(dashboards.flatMap(\.widgets).allSatisfy { $0.kind != .unknown })
+        let devices = try await client.devices()
+        let snapshot = HomeySnapshot(dashboards: dashboards, devices: devices, zones: try await client.zones(), user: try await client.me())
+        #expect(snapshot.favoriteDevices.count == 4)
+        try await client.setCapability(deviceId: "living-spots", capabilityId: "onoff", value: .bool(true))
+        #expect(try await client.devices()["living-spots"]?.isOn == true)
+        #expect(ExtrasParser.prices(try await client.getJSON("/api/manager/energy/price/electricity/dynamic?date=2026-12-17"))?.intervals.count == 96)
+        #expect(ExtrasParser.weather(try await client.getJSON("/api/manager/weather/weather"))?.daily.count == 6)
+        DemoHomey.reset()
+    }
+}

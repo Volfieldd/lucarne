@@ -124,8 +124,13 @@ final class AppModel {
                 }
             }
         }
-        if let credentials = Credentials.load() {
+        // Développement : LUCARNE_DEMO=1 ouvre la démo sans toucher aux réglages enregistrés.
+        if ProcessInfo.processInfo.environment["LUCARNE_DEMO"] == "1" {
+            startDemo(remember: false)
+        } else if let credentials = Credentials.load() {
             configure(url: credentials.url, token: credentials.token, fromEnvironment: credentials.fromEnvironment)
+        } else if UserDefaults.standard.bool(forKey: Self.demoKey) {
+            startDemo()
         }
     }
 
@@ -140,10 +145,26 @@ final class AppModel {
         guard !trimmedToken.isEmpty else { throw ConnectionError("La clé API est vide.") }
         _ = try await HomeyClient(baseURL: url, token: trimmedToken).me()
         try Credentials.save(url: url, token: trimmedToken)
+        UserDefaults.standard.removeObject(forKey: Self.demoKey)
         configure(url: url, token: trimmedToken, fromEnvironment: false)
     }
 
+    // MARK: Démo
+
+    private static let demoKey = "demoMode"
+
+    /// Connecté à la maison de démonstration (aucune Homey réelle).
+    var isDemo: Bool { DemoHomey.isDemo(homeyURL) }
+
+    /// Maison fictive intégrée : pour essayer sans Homey, et pour la revue de l'App Store.
+    func startDemo(remember: Bool = true) {
+        DemoHomey.reset()
+        if remember { UserDefaults.standard.set(true, forKey: Self.demoKey) }
+        configure(url: DemoHomey.baseURL, token: DemoHomey.token, fromEnvironment: false, client: DemoHomey.client())
+    }
+
     func disconnect() {
+        UserDefaults.standard.removeObject(forKey: Self.demoKey)
         Credentials.clear()
         pollTask?.cancel()
         stopRealtime()
@@ -154,8 +175,8 @@ final class AppModel {
         phase = .needsSetup
     }
 
-    private func configure(url: URL, token: String, fromEnvironment: Bool) {
-        client = HomeyClient(baseURL: url, token: token)
+    private func configure(url: URL, token: String, fromEnvironment: Bool, client: HomeyClient? = nil) {
+        self.client = client ?? HomeyClient(baseURL: url, token: token)
         homeyURL = url
         WidgetWebViewCache.shared.keepOnly(instanceIds: nil)
         usesEnvironmentCredentials = fromEnvironment
@@ -601,6 +622,8 @@ final class AppModel {
     // MARK: Temps réel
 
     private func startRealtimeIfNeeded(_ client: HomeyClient) {
+        // La démo n'a pas de flux temps réel : les actions relisent l'état.
+        guard !isDemo else { return }
         // realtimeTasks n'est vide qu'avant le premier démarrage : deux rafraîchissements rapprochés
         // ne doivent pas ouvrir deux connexions (realtime n'est connu qu'après la lecture de l'id).
         guard realtime == nil, realtimeTasks.isEmpty else { return }

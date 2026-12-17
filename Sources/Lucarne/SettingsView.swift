@@ -31,6 +31,10 @@ struct ConnectionForm: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
+                // Pour essayer sans Homey (et pour la revue de l'App Store).
+                Button("Essayer sans Homey") { model.startDemo() }
+                    .buttonStyle(.link)
+                    .help("Une maison fictive, pour découvrir Lucarne")
                 Spacer()
                 if isTesting { ProgressView().controlSize(.small) }
                 Button("Se connecter") { Task { await submit() } }
@@ -119,6 +123,9 @@ struct SettingsView: View {
                     LabeledContent("Adresse", value: model.homeyURL?.absoluteString ?? "—")
                 } else if model.phase == .needsSetup {
                     ConnectionForm()
+                } else if model.isDemo {
+                    LabeledContent("Connexion", value: "Maison de démonstration")
+                    Button("Quitter la démo et connecter ma Homey") { model.disconnect() }
                 } else {
                     LabeledContent("Adresse", value: model.homeyURL?.absoluteString ?? "—")
                     LabeledContent("Clé API", value: "Enregistrée dans le Trousseau")
