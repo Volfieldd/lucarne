@@ -388,7 +388,7 @@ struct CameraCard: View {
         if let video = device?.video(widget.string("deviceVideoId")), let videoId = video.streamVideoId {
             CameraPlayerCard(
                 title: title,
-                session: CameraSession.session(videoId: videoId, dataChannel: video.wantsDataChannel),
+                session: CameraSession.session(widgetId: widget.id, videoId: videoId, dataChannel: video.wantsDataChannel),
                 autoplay: widget.bool("autoplay") ?? false
             )
         } else {

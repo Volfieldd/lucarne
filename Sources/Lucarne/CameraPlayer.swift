@@ -20,7 +20,8 @@ let videoLog = Logger(subsystem: "app.lucarne.mac", category: "video")
 /// image reste affichée pendant la connexion.
 ///
 /// Le flux ne tourne que panneau ouvert, et au plus 5 minutes d'affilée : une sonnette sur batterie ne doit pas
-/// rester en direct parce que le panneau est resté ouvert. Une session par vidéo, gardée en mémoire.
+/// rester en direct parce que le panneau est resté ouvert. Une session par carte (instance de widget), gardée en
+/// mémoire : deux cartes de la même caméra visibles en même temps ont chacune leur lecteur.
 @MainActor
 @Observable
 final class CameraSession {
@@ -68,11 +69,13 @@ final class CameraSession {
 
     private static var sessions: [String: CameraSession] = [:]
 
-    /// Session de la vidéo (une seule par vidéo, même si deux dashboards l'affichent).
-    static func session(videoId: String, dataChannel: Bool) -> CameraSession {
-        if let existing = sessions[videoId] { return existing }
+    /// Session d'une carte caméra, indexée par instance de widget : une WKWebView ne peut être que dans une vue
+    /// à la fois, et deux cartes de la même caméra peuvent être à l'écran ensemble.
+    static func session(widgetId: String, videoId: String, dataChannel: Bool) -> CameraSession {
+        if let existing = sessions[widgetId], existing.videoId == videoId { return existing }
         let session = CameraSession(videoId: videoId, dataChannel: dataChannel)
-        sessions[videoId] = session
+        sessions[widgetId]?.stop()
+        sessions[widgetId] = session
         return session
     }
 
@@ -84,8 +87,8 @@ final class CameraSession {
         for widget in snapshot.dashboards.flatMap(\.widgets) where widget.kind == .cameraLive {
             guard let video = snapshot.device(widget.data.deviceId)?.video(widget.string("deviceVideoId")),
                   let videoId = video.streamVideoId else { continue }
-            let isNew = sessions[videoId] == nil
-            let session = session(videoId: videoId, dataChannel: video.wantsDataChannel)
+            let isNew = sessions[widget.id]?.videoId != videoId
+            let session = session(widgetId: widget.id, videoId: videoId, dataChannel: video.wantsDataChannel)
             if isNew, current.contains(widget.id), widget.bool("autoplay") == true { session.resumeOnOpen = true }
         }
     }
@@ -162,8 +165,8 @@ final class CameraSession {
             if autoplay, state == .idle { start() }
         } else {
             if let current = webView.superview, current !== host, current.window?.isVisible == true { return }
-            // Toujours dans sa fenêtre, mais fenêtre cachée : c'est le panneau qui se ferme.
-            resumeOnOpen = autoplay && host.window != nil
+            // Fenêtre cachée (et non carte défilée hors de vue, ou retirée) : c'est le panneau qui se ferme.
+            resumeOnOpen = autoplay && host.isWindowHidden
             stop()
         }
     }
@@ -525,8 +528,17 @@ final class CameraHostView: NSView {
     private var observers: [NSObjectProtocol] = []
     private var lastVisible: Bool?
 
-    /// La carte est à l'écran (panneau ouvert, fenêtre non masquée).
+    /// Part minimale de la carte qui doit être à l'écran pour lancer le direct.
+    private static let minimumVisibleFraction: CGFloat = 0.25
+
+    /// La carte est à l'écran (panneau ouvert, fenêtre non masquée, assez visible dans la zone de défilement).
     var isShown: Bool { lastVisible == true }
+
+    /// Dans une fenêtre, mais fenêtre cachée ou masquée (panneau fermé).
+    var isWindowHidden: Bool {
+        guard let window else { return false }
+        return !(window.isVisible && window.occlusionState.contains(.visible))
+    }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -539,17 +551,43 @@ final class CameraHostView: NSView {
                     MainActor.assumeIsolated { self?.report(force: closing ? false : nil) }
                 })
             }
+            // Défilement du panneau : une carte sortie de la zone visible s'arrête, une carte qui y entre démarre.
+            if let clip = enclosingScrollView?.contentView {
+                clip.postsBoundsChangedNotifications = true
+                observers.append(NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification, object: clip, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.report() }
+                })
+            }
         }
+        report()
+    }
+
+    // La carte bouge dans le panneau (cartes au-dessus qui changent de taille, changement de colonne…).
+    override func setFrameOrigin(_ newOrigin: NSPoint) {
+        super.setFrameOrigin(newOrigin)
+        report()
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
         report()
     }
 
     /// `force` impose l'état (fermeture de fenêtre) au lieu de le lire.
     func report(force: Bool? = nil) {
-        let visible = force ?? (window.map { $0.isVisible && $0.occlusionState.contains(.visible) } ?? false)
-        videoLog.debug("visibilité \(visible) (fenêtre \(self.window != nil), visible \(self.window?.isVisible ?? false), occlusion \(self.window?.occlusionState.rawValue ?? 0))")
+        let visible = force ?? (window != nil && !isWindowHidden && visibleFraction >= Self.minimumVisibleFraction)
         guard visible != lastVisible else { return }
+        videoLog.debug("visibilité \(visible) (fenêtre \(self.window != nil), cachée \(self.isWindowHidden), part visible \(Double(self.visibleFraction)))")
         lastVisible = visible
         onVisibility?(visible, self)
+    }
+
+    /// Part de la carte non rognée par la zone de défilement (et les autres vues qui la contiennent).
+    private var visibleFraction: CGFloat {
+        let area = bounds.width * bounds.height
+        guard area > 0 else { return 0 }
+        let shown = visibleRect
+        return shown.width * shown.height / area
     }
 }
 
