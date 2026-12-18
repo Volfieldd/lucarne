@@ -255,7 +255,7 @@ L'interface n'existe qu'en français (aucun fichier de localisation dans le proj
 
 ## Avant de soumettre : à vérifier
 
-- [ ] Version 1.0.0 ou 0.1.0, au choix (`MARKETING_VERSION`) ; le numéro de build doit augmenter à chaque envoi.
+- [ ] Version 1.0.0 (`MARKETING_VERSION`) ; le numéro de build doit augmenter à chaque envoi.
 - [ ] Contact de revue rempli.
 - [ ] Les trois adresses (assistance, confidentialité, marketing) répondent.
 - [ ] Captures aux bonnes dimensions.
